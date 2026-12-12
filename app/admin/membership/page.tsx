@@ -144,7 +144,7 @@ export default function MembershipAdminPage() {
           ) : null}
         </Stack>
         <HStack>
-          <Button onClick={save} isLoading={busy} isDisabled={settings !== null && (!settings.minAmountDkk || !settings.maxAmountDkk)} colorScheme="red">Save settings</Button>
+          <Button onClick={save} isLoading={busy} isDisabled={!settings || !settings.minAmountDkk || !settings.maxAmountDkk} colorScheme="red">Save settings</Button>
           <Button onClick={reconcile} isLoading={busy} variant="outline">Reconcile roles</Button>
           <Button as="a" href="/api/admin/membership/payments.csv" variant="outline">Download CSV</Button>
         </HStack>
