@@ -220,6 +220,7 @@ function loadOnboardingModules(f) {
     '@/app/utils/discordRoleSync': f.website,
     '@/app/api/onboarding/_lib/session': session,
     '@/app/lib/ensureCoachProfile': { ensureDefaultCoachProfile: async () => {} },
+    '@/packages/shared/recurringError': { reportRecurringError: (...args) => f.state.failures.push(args) },
     '@/app/api/membership/vippsClient': {
       vippsGetCheckoutSession: async () => ({ sessionState: 'PaymentSuccessful', paymentDetails: { state: 'CAPTURED', amount: { value: 10000, currency: 'DKK' } } }),
       vippsCapturePayment: async () => { throw new Error('Already captured; must not capture again'); },
@@ -227,10 +228,13 @@ function loadOnboardingModules(f) {
     'next/server': { NextResponse: { json: (body, { status }) => ({ body, status }) } },
   };
   const globals = { console: f.quietConsole };
+  const vipps = dependencies['@/app/api/membership/vippsClient'];
+  vipps.checkoutLookupFailed = loadCommonJs(compileWebsite('api/membership/vippsClient.ts'), dependencies, globals).checkoutLookupFailed;
   const payment = loadCommonJs(compileWebsite('api/onboarding/_lib/payment.ts'), dependencies, globals);
   const zwift = loadCommonJs(compileWebsite('api/onboarding/zwift-id/route.ts'), dependencies, globals);
   f.state.docs.set('payments/checkout_test', { onboardingSessionId: sessionId, userId: f.state.userId, amountDkk: 100 });
-  return { payment, zwift, sessionId };
+  f.state.failures = [];
+  return { payment, zwift, sessionId, vipps };
 }
 
 for (const failCollection of [null, 'users', 'verificationSettings']) {
@@ -286,6 +290,26 @@ test('without a memberRoleId setting, the join login still adds the community me
   assert.equal(f.state.roles.has('verified'), false);
 });
 
+test('checkout 404, lookup and capture failures report without payment details', async () => {
+  const f = createJoinFixture();
+  const { payment, sessionId, vipps } = loadOnboardingModules(f);
+  const confirm = () => payment.processOnboardingPayment('test', sessionId);
+  vipps.vippsGetCheckoutSession = async () => { throw Object.assign(new Error('private'), { status: 404 }); };
+  assert.equal((await confirm()).status, 'pending');
+  assert.deepEqual(f.state.failures, [['vipps.session.notFound', 'Vipps checkout lookup failed (404)']]);
+
+  vipps.vippsGetCheckoutSession = async () => { throw new Error('private'); };
+  assert.equal((await confirm()).status, 'pending');
+  vipps.vippsGetCheckoutSession = async () => ({ paymentDetails: { state: 'AUTHORIZED', amount: { value: 100 } } });
+  vipps.vippsCapturePayment = async () => { throw new Error('private'); };
+  assert.equal((await confirm()).status, 'pending');
+  assert.deepEqual(f.state.failures, [
+    ['vipps.session.notFound', 'Vipps checkout lookup failed (404)'],
+    ['vipps.session.failed', 'Vipps checkout lookup failed'],
+    ['vipps.capture', 'Vipps capture failed'],
+  ]);
+});
+
 test('renewal callback requires valid credentials and a full capture verified by Vipps', async () => {
   const f = createJoinFixture();
   const reference = 'renewal-test';
@@ -293,12 +317,17 @@ test('renewal callback requires valid credentials and a full capture verified by
   f.state.docs.set(order, { userId: f.state.userId, amountDkk: 100, currency: 'DKK' });
   let reads = 0;
   let amount;
+  const reporting = { reportRecurringError: () => {} };
+  const { checkoutLookupFailed } = loadCommonJs(compileWebsite('api/membership/vippsClient.ts'), {
+    '@/packages/shared/recurringError': reporting,
+  });
   const { POST } = loadCommonJs(compileWebsite('api/membership/vipps-checkout/callback/route.ts'), {
+    '@/packages/shared/recurringError': reporting,
     'next/server': { NextResponse: Response },
     '@/app/utils/firebaseAdminConfig': { adminDb: f.db },
     '@/app/utils/discordRoleSync': f.website,
     '@/app/lib/ensureCoachProfile': { ensureDefaultCoachProfile: async () => {} },
-    '@/app/api/membership/vippsClient': { vippsGetCheckoutSession: async () => {
+    '@/app/api/membership/vippsClient': { checkoutLookupFailed, vippsGetCheckoutSession: async () => {
       reads++;
       if (amount === undefined) throw new Error('timeout');
       return { reference, sessionState: 'PaymentSuccessful', paymentDetails: {

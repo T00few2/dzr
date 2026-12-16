@@ -1,6 +1,7 @@
+import { reportRecurringError } from '@/packages/shared/recurringError'
 import { NextResponse } from 'next/server'
 import { adminDb } from '@/app/utils/firebaseAdminConfig'
-import { vippsGetCheckoutSession } from '@/app/api/membership/vippsClient'
+import { checkoutLookupFailed, vippsGetCheckoutSession } from '@/app/api/membership/vippsClient'
 import { syncClubMemberRole } from '@/app/utils/discordRoleSync'
 
 export const dynamic = 'force-dynamic'
@@ -33,10 +34,7 @@ export async function POST(req: Request) {
     }
 
     // The callback only identifies the order. Checkout success can still be a reservation.
-    const session = await vippsGetCheckoutSession(reference).catch(() => {
-      console.error('Failed to get checkout session')
-      return null
-    })
+    const session = await vippsGetCheckoutSession(reference).catch(checkoutLookupFailed)
     if (session?.reference !== reference) return NextResponse.json({ received: true })
     const sessionState = session.sessionState ?? null
     const paymentState = session.paymentDetails?.state
@@ -120,7 +118,7 @@ export async function POST(req: Request) {
     // Vipps expects a 200 response
     return NextResponse.json({ received: true }, { status: 200 })
   } catch (err: any) {
-    console.error('Vipps Checkout callback error:', err)
+    reportRecurringError('renewal.callback', 'Membership payment callback failed')
     // Return 200 to prevent Vipps from retrying
     return NextResponse.json({ error: err?.message || 'Callback processing failed' }, { status: 200 })
   }
