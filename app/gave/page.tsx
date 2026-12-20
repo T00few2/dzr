@@ -43,12 +43,14 @@ export default function GiftPage() {
       .then((data: SettingsResponse | null) => {
         if (ignore) return
         if (data?.paymentOptions?.length) {
-          setSettings(data)
-          // In December the newest option is next year, which is what a Christmas gift should cover.
-          const newest = [...data.paymentOptions].sort(
-            (a, b) => Math.max(...(b.coversYears || [0])) - Math.max(...(a.coversYears || [0])),
-          )[0]
-          setSelectedOptionId(String(newest?.id || ''))
+          // Newest year first, and the option covering most years first among those, so in
+          // December "2026/2027" leads and is chosen: the gift starts as soon as it is redeemed.
+          const lastYear = (o: PaymentOption) => Math.max(0, ...(o.coversYears || []))
+          const options = [...data.paymentOptions].sort(
+            (a, b) => lastYear(b) - lastYear(a) || (b.coversYears?.length || 0) - (a.coversYears?.length || 0),
+          )
+          setSettings({ ...data, paymentOptions: options })
+          setSelectedOptionId(String(options[0]?.id || ''))
         }
       })
       .catch(() => null)
