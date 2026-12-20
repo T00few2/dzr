@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { fakeDb } = require("./announcer/testDb");
-const { renewalSeason, isRenewalDue, listRenewalCandidates, SUBSCRIPTIONS } = require("./membershipRenewal");
+const { renewalSeason, isRenewalDue, listRenewalCandidates, blocksManualRenewal, sellableYears, resetOptionsCache, hasRenewed, SUBSCRIPTIONS } = require("./membershipRenewal");
 
 const TZ = "Europe/Copenhagen";
 
@@ -15,8 +15,12 @@ test("the renewal season runs from 1 December to the end of February, local time
   assert.equal(renewalSeason(new Date("2027-07-01T12:00:00Z"), TZ), null);
 });
 
-function db({ membership, payments = [], subscription } = {}) {
+const OPTIONS_2027 = [{ id: "next", label: "2027", coversYears: [2027] }];
+
+function db({ membership, payments = [], subscription, paymentOptions = OPTIONS_2027 } = {}) {
+  resetOptionsCache();
   const d = fakeDb();
+  d.docs.set("system_settings/global", { membership: { paymentOptions } });
   if (membership) d.docs.set("memberships/1", membership);
   payments.forEach((p, i) => d.docs.set(`payments/p${i}`, { userId: "1", status: "succeeded", ...p }));
   if (subscription) d.docs.set(`${SUBSCRIPTIONS}/1`, subscription);
@@ -51,4 +55,31 @@ test("sweep candidates: coverage ending last year in the rollup or a succeeded p
   d.docs.set("payments/p2", { userId: "d", status: "failed", coveredThroughYear: 2026 });
   d.docs.set("payments/p3", { userId: "a", status: "succeeded", coveredThroughYear: 2026 });
   assert.deepEqual(await listRenewalCandidates(d, 2027), ["a", "c"]);
+});
+
+test("not due while the membership page cannot sell the year", async () => {
+  const paid = { membership: { coveredThroughYear: 2026 } };
+  assert.equal(await isRenewalDue(db({ ...paid, paymentOptions: [{ id: "current", coversYears: [2026] }] }), "1", 2027), false);
+  assert.equal(await isRenewalDue(db({ ...paid, paymentOptions: [{ id: "both", coversYears: [2026, 2027] }] }), "1", 2027), true);
+});
+
+test("sellable years follow the site: saved options, else only the current year", () => {
+  const dec = new Date("2026-12-20T12:00:00Z");
+  assert.deepEqual([...sellableYears(null, dec)], [2026]);
+  assert.deepEqual([...sellableYears([{ id: "", coversYears: [2027] }, { id: "x", coversYears: ["2027", 1999] }], dec)], [2027]);
+});
+
+test("a subscription blocks the reminder while it renews or may still pay", () => {
+  assert.equal(blocksManualRenewal(null), false);
+  assert.equal(blocksManualRenewal({ status: "active" }), true);
+  assert.equal(blocksManualRenewal({ status: "pending" }), true);
+  assert.equal(blocksManualRenewal({ status: "stopped", stopRequested: true }), true);
+  assert.equal(blocksManualRenewal({ status: "stopped", charges: { c1: { status: "PENDING" } } }), true);
+  assert.equal(blocksManualRenewal({ status: "stopped", charges: { c1: { status: "FAILED" }, c2: { status: "CHARGED", granted: true } } }), false);
+  assert.equal(blocksManualRenewal({ status: "expired" }), false);
+});
+
+test("renewed: coverage reaches the year", async () => {
+  assert.equal(await hasRenewed(db({ payments: [{ coversYears: [2027] }] }), "1", 2027), true);
+  assert.equal(await hasRenewed(db({ membership: { coveredThroughYear: 2026 } }), "1", 2027), false);
 });

@@ -222,6 +222,7 @@ test("a new season's claim starts the count over and clears last season's button
 
 test("a member who renews after this season's reminder is counted as converted", async () => {
   const ctx = seasonSetup(() => false);
+  ctx.deps.renewed = async () => true;
   ctx.db.docs.set(`${COLLECTION}/24`, { reminders: { renew_membership: { season: 2027, count: 1, lastAt: new Date("2026-12-05T12:00:00Z") } } });
   await look(ctx, "24");
   assert.ok(ctx.db.docs.get(`${COLLECTION}/24`).renewedAt);
@@ -314,4 +315,50 @@ test("the sweep runs only at its hour, unpaused and switched on; out of season i
   const summer = sweepSetup({ statuses: { a: CLUB }, renewing: ["a"] });
   summer.deps.now = () => new Date("2026-07-20T16:00:00Z");
   assert.deepEqual(sentSteps(await runReminderSweep(null, { deps: summer.deps })), ["a:connect_intervals"]);
+});
+
+test("a member who snoozed or used up the renewal reminders still counts as renewed; not paying does not", async () => {
+  const used = seasonSetup(() => true);
+  used.deps.renewed = async () => true;
+  used.db.docs.set(`${COLLECTION}/40`, { reminders: { renew_membership: { season: 2027, count: 3, lastAt: new Date("2026-12-05T12:00:00Z") } } });
+  await look(used, "40");
+  assert.ok(used.db.docs.get(`${COLLECTION}/40`).renewedAt);
+
+  const pending = seasonSetup(() => false);
+  pending.deps.renewed = async () => false;
+  pending.db.docs.set(`${COLLECTION}/41`, { reminders: { renew_membership: { season: 2027, count: 1, lastAt: new Date("2026-12-05T12:00:00Z") } } });
+  await look(pending, "41");
+  assert.equal(pending.db.docs.get(`${COLLECTION}/41`).renewedAt, undefined);
+});
+
+test("a failed member load leaves the day unclaimed, so the next tick retries", async () => {
+  const ctx = sweepSetup({ statuses: { a: CLUB } });
+  const listMembers = ctx.deps.listMembers;
+  ctx.deps.listMembers = async () => { throw new Error("GuildMembersTimeout"); };
+  await assert.rejects(runReminderSweep(null, { deps: ctx.deps }));
+  ctx.deps.listMembers = listMembers;
+  assert.deepEqual(sentSteps(await runReminderSweep(null, { deps: ctx.deps })), ["a:connect_intervals"]);
+});
+
+test("a pause or switch-off during the sweep stops it before the next DM", async () => {
+  const paused = sweepSetup({ statuses: { a: CLUB, b: CLUB } });
+  paused.deps.sleep = async () => { paused.db.docs.set("bot_state/announcer", { paused: true }); };
+  assert.equal(sentSteps(await runReminderSweep(null, { deps: paused.deps })).length, 1);
+
+  const off = sweepSetup({ statuses: { a: CLUB, b: CLUB } });
+  const offSettings = { ...DEFAULTS, dmReminders: { ...DEFAULTS.dmReminders, enabled: false } };
+  let turnedOff = false;
+  off.deps.loadSettings = async () => (turnedOff ? offSettings : DEFAULTS);
+  off.deps.sleep = async () => { turnedOff = true; };
+  assert.equal(sentSteps(await runReminderSweep(null, { deps: off.deps })).length, 1);
+});
+
+test("a sweep still running at local midnight stops, leaving the new day's cap alone", async () => {
+  const late = { ...DEFAULTS, dmReminders: { ...DEFAULTS.dmReminders, sweepHour: 23 } };
+  const ctx = sweepSetup({ statuses: { a: CLUB, b: CLUB }, settings: late });
+  const start = new Date("2026-12-20T22:59:00Z").getTime(); // 23:59 in Copenhagen
+  ctx.deps.now = () => new Date(start + ctx.elapsed());
+  ctx.deps.sleep = async () => { ctx.advance(2 * MIN); };
+  assert.equal(sentSteps(await runReminderSweep(null, { deps: ctx.deps })).length, 1);
+  assert.equal(ctx.db.docs.get("bot_state/dm_reminders_daily").dateKey, "2026-12-20");
 });

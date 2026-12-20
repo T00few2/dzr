@@ -154,6 +154,7 @@ function defaultDeps(client) {
     },
     fetchUser: (id) => client.users.fetch(id),
     renewalDue: (id, year) => require("../membershipRenewal").isRenewalDue(db, id, year),
+    renewed: (id, year) => require("../membershipRenewal").hasRenewed(db, id, year),
     renewalCandidates: (year) => require("../membershipRenewal").listRenewalCandidates(db, year),
     listMembers: async () => {
       const guild = client.guilds.cache.get(shared.discord.guildId) || (await client.guilds.fetch(shared.discord.guildId));
@@ -213,8 +214,8 @@ async function maybeRemind(id, { deps, settings, allow = null }) {
     const entry = currentEntry(doc, "renew_membership", season);
     // Snoozed or used up this season: let the other steps have their turn.
     if (entry.snoozedAt || (entry.count || 0) >= settings.dmReminders.maxPerStep) renewalDue = false;
-    // Funnel: renewed after this season's reminder. Paid shows up as no longer due.
-    else if (!renewalDue && entry.lastAt && (toMs(doc.renewedAt) || 0) < toMs(entry.lastAt)) {
+    // Funnel: paid for the season after this season's reminder, snoozed or not.
+    if (!renewalDue && entry.lastAt && (toMs(doc.renewedAt) || 0) < toMs(entry.lastAt) && deps.renewed && (await deps.renewed(id, season))) {
       await ref.set({ renewedAt: now }, { merge: true });
     }
   }
@@ -270,6 +271,11 @@ async function processDue(client, { deps } = {}) {
 
 let sweeping = false;
 
+async function isPaused(db) {
+  const snap = await db.collection("bot_state").doc("announcer").get();
+  return snap.exists && !!snap.data()?.paused;
+}
+
 /** Claims today's sweep (one instance, once a day). True when this instance should run it. */
 async function claimSweep(db, dateKey) {
   const ref = db.collection("bot_state").doc(SWEEP_STATE);
@@ -293,8 +299,10 @@ async function sentToday(db, dateKey) {
  * daily cap). Order: members due to renew first in the renewal season, then the newest members.
  * Members whose DM record rules out any DM today are skipped before the costlier status read.
  * Unpaid members without a linked Zwift ID who joined more than sweepUnverifiedJoinedWithinDays
- * ago are left to the activity reminders. DMs are spaced SWEEP_GAP_MS apart; the sweep stops at
- * the daily cap and the rest wait for later days. Not awaited by the tick: it can take a while.
+ * ago are left to the activity reminders. DMs are spaced SWEEP_GAP_MS apart. The sweep stops at
+ * the daily cap, at local midnight, and when reminders or the round are switched off or paused;
+ * the rest wait for later days. The day is claimed only once members are loaded, so a failed load
+ * is retried on the next tick. Not awaited by the tick: it can take a while.
  */
 async function runReminderSweep(client, { deps } = {}) {
   if (sweeping) return null;
@@ -307,20 +315,28 @@ async function runReminderSweep(client, { deps } = {}) {
     const now = d.now();
     const local = localParts(now, settings.tz);
     if (local.hour !== cfg.sweepHour) return null;
-    const stateSnap = await d.db.collection("bot_state").doc("announcer").get();
-    if (stateSnap.exists && stateSnap.data()?.paused) return null;
-    if (!(await claimSweep(d.db, local.dateKey))) return null;
+    if (await isPaused(d.db)) return null;
+    const sweepDone = await d.db.collection("bot_state").doc(SWEEP_STATE).get();
+    if (sweepDone.exists && sweepDone.data()?.lastRunDate === local.dateKey) return null;
 
+    // Load before claiming: a failed load leaves the day unclaimed, so the next tick retries.
     const season = cfg.renewalEnabled ? renewalSeason(now, settings.tz) : null;
     const renewing = new Set(season != null ? await d.renewalCandidates(season) : []);
     const members = (await d.listMembers()).sort((a, b) =>
       Number(renewing.has(b.id)) - Number(renewing.has(a.id)) || b.joinedAt - a.joinedAt);
     const recentJoinMs = now.getTime() - cfg.sweepUnverifiedJoinedWithinDays * DAY_MS;
+    if (!(await claimSweep(d.db, local.dateKey))) return null;
 
     const outcomes = [];
     let skipped = 0;
+    let stopped = null;
     for (const { id, joinedAt } of members) {
-      if ((await sentToday(d.db, local.dateKey)) >= cfg.dailyCap) break;
+      // Re-checked for every member: the sweep runs for many minutes, past midnight even.
+      if (localParts(d.now(), settings.tz).dateKey !== local.dateKey) { stopped = "new_day"; break; }
+      if ((await sentToday(d.db, local.dateKey)) >= cfg.dailyCap) { stopped = "daily_cap"; break; }
+      const current = await (d.loadSettings || loadSettings)(d.db);
+      if (!current.dmReminders.enabled || !current.dmReminders.sweepEnabled) { stopped = "switched_off"; break; }
+      if (await isPaused(d.db)) { stopped = "paused"; break; }
       try {
         const snap = await d.db.collection(COLLECTION).doc(id).get();
         if (memberBlocked((snap.exists && snap.data()) || {}, d.now().getTime(), cfg)) {
@@ -339,7 +355,7 @@ async function runReminderSweep(client, { deps } = {}) {
       }
     }
     const sent = outcomes.filter((row) => row.outcome.startsWith("sent")).length;
-    console.log(`🔔 Reminder sweep: ${sent} sent, ${outcomes.length} looked at, ${skipped} skipped on their DM record`);
+    console.log(`🔔 Reminder sweep: ${sent} sent, ${outcomes.length} looked at, ${skipped} skipped on their DM record${stopped ? `; stopped: ${stopped}` : ""}`);
     return outcomes;
   } finally {
     sweeping = false;

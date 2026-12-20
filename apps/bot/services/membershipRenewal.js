@@ -3,9 +3,9 @@
  *
  * The season for renewing year Y runs from 1 December of Y-1 to the end of February of Y, in the
  * club's time zone. A member is due when their paid coverage ends exactly at Y-1 (they were a
- * member last year, so this reaches people renewing, not long-lapsed ex-members) and they have no
- * MobilePay subscription that is active or waiting for approval: those renew on their own, and the
- * website refuses a manual payment while one runs.
+ * member last year, so this reaches people renewing, not long-lapsed ex-members) and no MobilePay
+ * subscription may still pay for them (see blocksManualRenewal). Nobody is due until the
+ * membership page sells Y: an admin saves the payment options in system_settings/global.
  *
  * Coverage is read the way packages/shared/coach/membership.js reads it: the memberships rollup,
  * then succeeded payments in case the rollup is stale. Read errors are thrown, so a lookup blip
@@ -13,10 +13,14 @@
  */
 const shared = require("../constants.json");
 const { localParts } = require("./announcer/pacing");
+const { reportRecurringError } = require("./recurringError");
 
 const COLLECTIONS = shared.firestore;
 const SUBSCRIPTIONS = "membership_subscriptions";
 const RENEWING = new Set(["active", "pending"]);
+// Charge statuses that will never pay (app/lib/membershipSubscription.ts SETTLED_UNPAID).
+const SETTLED_UNPAID = new Set(["FAILED", "CANCELLED"]);
+const OPTIONS_CACHE_MS = 10 * 60 * 1000;
 
 /** The membership year being renewed at this moment, or null outside the season. */
 function renewalSeason(now, tz) {
@@ -44,10 +48,57 @@ async function readCoveredThroughYear(db, discordId) {
   return max;
 }
 
-/** True when the member has a subscription that will (or may soon) pay for them. */
+/**
+ * True when a subscription renews the member, or may still pay: active or awaiting approval, a stop
+ * MobilePay has not confirmed yet, or a charge that is not settled. The website refuses a manual
+ * payment in the first cases, and a reminder could make the member pay twice in the last.
+ */
+function blocksManualRenewal(sub) {
+  if (!sub) return false;
+  if (RENEWING.has(String(sub.status || "")) || sub.stopRequested) return true;
+  return Object.values(sub.charges || {}).some((charge) => !charge?.granted && !SETTLED_UNPAID.has(String(charge?.status)));
+}
+
+/** True when the member has a subscription that renews them or may still pay. */
 async function hasAutoRenewal(db, discordId) {
   const snap = await db.collection(SUBSCRIPTIONS).doc(String(discordId)).get();
-  return snap.exists && RENEWING.has(String(snap.data()?.status || ""));
+  return snap.exists && blocksManualRenewal(snap.data());
+}
+
+/**
+ * The years the membership page sells, as app/lib/membershipPaymentOptions.ts resolves them:
+ * the admin's saved options, or only the current UTC year when none are saved.
+ */
+function sellableYears(paymentOptions, now) {
+  const years = new Set();
+  for (const option of Array.isArray(paymentOptions) ? paymentOptions : []) {
+    if (!option || typeof option !== "object" || !String(option.id || "").trim()) continue;
+    for (const year of Array.isArray(option.coversYears) ? option.coversYears : []) {
+      const y = Number(year);
+      if (Number.isInteger(y) && y >= 2000 && y <= 2100) years.add(y);
+    }
+  }
+  if (!years.size) years.add(now.getUTCFullYear());
+  return years;
+}
+
+let optionsCache = { at: 0, years: null };
+
+/** Whether the membership page sells year. Cached; a read error is thrown. Reported when it does not. */
+async function canRenewFor(db, year, now = new Date()) {
+  if (!optionsCache.years || now.getTime() - optionsCache.at >= OPTIONS_CACHE_MS) {
+    const snap = await db.collection(COLLECTIONS.systemSettings).doc("global").get();
+    optionsCache = { at: now.getTime(), years: sellableYears(snap.exists ? snap.data()?.membership?.paymentOptions : null, now) };
+    if (!optionsCache.years.has(year)) {
+      reportRecurringError("renewal.noPaymentOption", `Renewal reminders for ${year} are on hold: no membership payment option covers ${year}. Add one in the admin membership settings.`);
+    }
+  }
+  return optionsCache.years.has(year);
+}
+
+/** For tests: forget the cached payment options. */
+function resetOptionsCache() {
+  optionsCache = { at: 0, years: null };
 }
 
 /**
@@ -66,10 +117,28 @@ async function listRenewalCandidates(db, year) {
   return [...ids].sort();
 }
 
+/** Whether the member has paid for year: the reminder worked, for the funnel. */
+async function hasRenewed(db, discordId, year) {
+  return ((await readCoveredThroughYear(db, discordId)) ?? 0) >= year;
+}
+
 /** Whether this member should be reminded to renew for year. */
 async function isRenewalDue(db, discordId, year) {
+  if (!(await canRenewFor(db, year))) return false;
   if ((await readCoveredThroughYear(db, discordId)) !== year - 1) return false;
   return !(await hasAutoRenewal(db, discordId));
 }
 
-module.exports = { renewalSeason, readCoveredThroughYear, hasAutoRenewal, isRenewalDue, listRenewalCandidates, SUBSCRIPTIONS };
+module.exports = {
+  renewalSeason,
+  readCoveredThroughYear,
+  blocksManualRenewal,
+  hasAutoRenewal,
+  sellableYears,
+  canRenewFor,
+  resetOptionsCache,
+  isRenewalDue,
+  hasRenewed,
+  listRenewalCandidates,
+  SUBSCRIPTIONS,
+};
