@@ -91,10 +91,15 @@ export default function GiftPage() {
           <Icon as={GiPresent} boxSize={10} color="red.400" />
           <Heading color="white">Giv et DZR-medlemskab i gave</Heading>
         </HStack>
-        <Text color="gray.300">
-          Kender du en, der kører på Zwift? Giv dem et år i Danish Zwift Racers: DCU E-Serien, ZRL, Club Ladder,
-          DCU e-licens via klubben og et stort dansk fællesskab på Discord.
-        </Text>
+        <Stack spacing={2}>
+          <Text color="gray.300">
+            Kender du en, der kører på Zwift? Med et klubmedlemskab af DZR kan de køre DCU E-Serien, de får en
+            DCU basislicens, og de kan købe klippekort til DCU&apos;s licensløb. Samtidig støtter de DZR-fællesskabet.
+          </Text>
+          <Text color="gray.400" fontSize="sm">
+            Fællesskabet og vores andre løbsserier er åbne for alle, også uden medlemskab.
+          </Text>
+        </Stack>
         <Box borderWidth="1px" borderColor="gray.700" borderRadius="md" bg="gray.900" p={4}>
           <Stack spacing={1} color="gray.300" fontSize="sm">
             <Text color="white" fontWeight="bold">Sådan virker det</Text>
