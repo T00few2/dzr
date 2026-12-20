@@ -93,8 +93,8 @@ export default function GiftPage() {
         </HStack>
         <Stack spacing={2}>
           <Text color="gray.300">
-            Kender du en, der kører på Zwift? Med et klubmedlemskab af DZR kan de køre DCU E-Serien, de får en
-            DCU basislicens, og de kan købe klippekort til DCU&apos;s licensløb. Samtidig støtter de DZR-fællesskabet.
+            Kender du en, der kører på Zwift? Med et klubmedlemskab af DZR kan de køre DCU E-Serien, få en gratis
+            DCU basislicens og købe klippekort til DCU&apos;s licensløb. Samtidig støtter de DZR-fællesskabet.
           </Text>
           <Text color="gray.400" fontSize="sm">
             Fællesskabet og vores andre løbsserier er åbne for alle, også uden medlemskab.

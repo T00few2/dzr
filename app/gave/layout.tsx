@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   alternates: { canonical: '/gave' },
   openGraph: {
     title: 'Giv et DZR-medlemskab i gave',
-    description: 'Klubmedlemskab af DZR: adgang til DCU E-Serien, DCU basislicens og klippekort til DCU-licensløb, og støtte til fællesskabet.',
+    description: 'Klubmedlemskab af DZR: adgang til DCU E-Serien, en gratis DCU basislicens og klippekort til DCU-licensløb, og støtte til fællesskabet.',
     url: '/gave',
     locale: 'da_DK',
     type: 'website',
