@@ -102,6 +102,8 @@ flowchart LR
 
 Change an external protocol in its adapter, and change caller authorization or the job contract in the route. Next's [flask adapter](../../app/api/admin/_lib/flask.ts) and the bot's [content API client](../../apps/bot/services/contentApi.js) are important consumers. Flask jobs execute when an endpoint is invoked; `main.py` does not start the bot's periodic scheduler. [ZwiftCommentator](../../apps/api/zwiftcommentator.py) formats weekly commentary and rider upgrades as one message. [DiscordAPI.send_channel_message](../../apps/api/discord_api.py) posts it directly to the channel selected by `DISCORD_GOSSIP_ID` through Discord REST using `DISCORD_BOT_TOKEN`.
 
+For daily upgrades and weekly commentary, a Discord read timeout triggers one immediate retry using the same [enforced nonce](https://docs.discord.com/developers/resources/message#create-message). After two read timeouts the API returns HTTP 202 with `success: false` and `delivery: "unknown"` and records a Sentry warning. Check the channel before rerunning the job. A new invocation gets a new nonce.
+
 ## Shared source: why are there copies in the apps?
 
 Purpose: prevent fixing a deployed copy while leaving its canonical source unchanged.

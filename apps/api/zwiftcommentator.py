@@ -1,3 +1,4 @@
+import requests
 import sentry_sdk
 import json
 from discord_api import DiscordAPI
@@ -175,7 +176,13 @@ Stil
         return modified_message
 
     def send_to_discord_api(self, channel_id: str, message: str, guild_id: str):
-        """Post once using the same authenticated client as API alerts."""
+        """Send one highlight, allowing one nonce-protected retry."""
         tagged_message = _fit_discord_message(self.tag_discord_users(message))
-        DiscordAPI(guild_id=guild_id).send_channel_message(channel_id, tagged_message)
+        discord = DiscordAPI(guild_id=guild_id)
+        try:
+            discord.send_channel_message(channel_id, tagged_message, retry_read_timeout=True)
+        except requests.ReadTimeout:
+            # Discord may have accepted either attempt. Do not replay the job.
+            sentry_sdk.capture_message("Discord highlight delivery unconfirmed after two read timeouts", level="warning")
+            return {"success": False, "delivery": "unknown"}
         return {"success": True}

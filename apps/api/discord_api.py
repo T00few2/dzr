@@ -1,4 +1,5 @@
 import os
+import secrets
 import requests
 from typing import Dict, List, Any, Optional
 import firebase
@@ -376,13 +377,27 @@ class DiscordAPI:
             print(f"Error fetching Discord member {discord_id}: {e}")
             return None
 
-    def send_channel_message(self, channel_id: str, content: str) -> None:
-        requests.post(
-            f"{self.api_base_url}/channels/{channel_id}/messages",
-            headers=self.headers,
-            json={"content": content, "allowed_mentions": {"parse": []}},
-            timeout=5,
-        ).raise_for_status()
+    def send_channel_message(self, channel_id: str, content: str, *, retry_read_timeout: bool = False) -> None:
+        payload = {"content": content, "allowed_mentions": {"parse": []}}
+        if retry_read_timeout:
+            # Discord Create Message deduplicates the same author's nonce for
+            # a few minutes. Both attempts must use the same nonce (max 25 chars).
+            payload.update(nonce=secrets.token_hex(12), enforce_nonce=True)
+
+        def post():
+            requests.post(
+                f"{self.api_base_url}/channels/{channel_id}/messages",
+                headers=self.headers,
+                json=payload,
+                timeout=5,
+            ).raise_for_status()
+
+        try:
+            post()
+        except requests.ReadTimeout:
+            if not retry_read_timeout:
+                raise
+            post()
 
     def _create_dm_channel(self, user_id: str) -> Optional[str]:
         """

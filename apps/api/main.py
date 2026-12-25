@@ -1233,6 +1233,19 @@ def _report_post_failure(stage, exc):
     capture_handled_exception(safe.with_traceback(exc.__traceback__), 500, contexts={"scheduled_post": details})
 
 
+def _post_highlight(commentator, message):
+    result = commentator.send_to_discord_api(
+        channel_id=DISCORD_GOSSIP_ID, message=message, guild_id=DISCORD_GUILD_ID
+    )
+    if result and result.get("success"):
+        return jsonify({"success": True, "message": message})
+    if result and result.get("delivery") == "unknown":
+        # Acknowledge the scheduler without claiming confirmed delivery.
+        return jsonify({"success": False, "delivery": "unknown", "stage": "discord"}), 202
+    _report_post_failure("discord", RuntimeError("Discord rejected post"))
+    return jsonify({"error": "Failed to send to Discord", "details": result}), 500
+
+
 @app.route('/generate_and_post_commentary/<int:club_id>', methods=['POST'])
 def generate_and_post_commentary(club_id):
     """Generate weekly commentary on team results and post to Discord"""
@@ -1262,17 +1275,7 @@ def generate_and_post_commentary(club_id):
         commentary = commentator.generate_commentary(results_summary)
 
         stage = "discord"
-        response = commentator.send_to_discord_api(
-            channel_id=DISCORD_GOSSIP_ID,
-            message=commentary,
-            guild_id=DISCORD_GUILD_ID
-        )
-
-        if response and response.get("success"):
-            return jsonify({"success": True, "message": commentary})
-        else:
-            _report_post_failure(stage, RuntimeError("Discord rejected post"))
-            return jsonify({"error": "Failed to send to Discord", "details": response}), 500
+        return _post_highlight(commentator, commentary)
 
     except Exception as e:
         _report_post_failure(stage, e)
@@ -1314,17 +1317,7 @@ def generate_and_post_upgrades():
 
         # Post comment to Discord
         stage = "discord"
-        discord_response = commentator.send_to_discord_api(
-            channel_id=DISCORD_GOSSIP_ID,
-            message=comment,
-            guild_id=DISCORD_GUILD_ID
-        )
-
-        if discord_response and discord_response.get("success"):
-            return jsonify({"success": True, "message": comment})
-        else:
-            _report_post_failure(stage, RuntimeError("Discord rejected post"))
-            return jsonify({"error": "Failed to send to Discord", "details": discord_response}), 500
+        return _post_highlight(commentator, comment)
 
     except Exception as e:
         _report_post_failure(stage, e)
