@@ -2,8 +2,9 @@
 
 import os
 import unittest
+import requests
 from datetime import datetime
-from unittest.mock import Mock, patch
+from unittest.mock import ANY, Mock, patch
 
 # Import the production code without initializing Firebase credentials or clients.
 with patch("firebase_admin.initialize_app"), patch("firebase_admin.firestore.client"), patch("dotenv.load_dotenv"):
@@ -200,6 +201,26 @@ class HighlightFilterTests(unittest.TestCase):
         self.commentator.assert_not_called()
         self.analyze.assert_not_called()
 
+    def test_unconfirmed_delivery_acknowledges_both_jobs_without_claiming_success(self):
+        from zwiftcommentator import ZwiftCommentator
+        sender = ZwiftCommentator.__new__(ZwiftCommentator)
+        self.commentator.return_value.send_to_discord_api.side_effect = sender.send_to_discord_api
+        for path in ("/generate_and_post_upgrades", "/generate_and_post_commentary/11939"):
+            with (
+                self.subTest(path=path),
+                patch("discord_api.requests.post", side_effect=requests.ReadTimeout("private-url")) as post,
+                patch("zwiftcommentator.sentry_sdk.capture_message") as warning,
+                patch.object(main, "_report_post_failure") as failure,
+            ):
+                response = self.post(path)
+                self.assertEqual(response.status_code, 202)
+                self.assertEqual(response.get_json(), {"success": False, "delivery": "unknown", "stage": "discord"})
+                self.assertEqual(post.call_count, 2)
+                warning.assert_called_once()
+                self.assertEqual(warning.call_args.kwargs["level"], "warning")
+                self.assertNotIn("private-url", str(warning.call_args))
+                failure.assert_not_called()
+
     def test_weekly_commentary_only_includes_club_members(self):
         response = self.post("/generate_and_post_commentary/11939")
         self.assertEqual(response.status_code, 200)
@@ -246,8 +267,30 @@ class DiscordPostTests(unittest.TestCase):
             self.assertEqual(content, prefix.rstrip() + "…")
             warning.assert_called_once_with("Discord highlight shortened to fit one message", level="warning")
 
-    def test_commentator_uses_bot_auth_and_never_resends_on_failure(self):
-        import requests
+    def test_retry_reuses_enforced_nonce_only_for_the_same_highlight(self):
+        commentator = main.ZwiftCommentator.__new__(main.ZwiftCommentator)
+        with (
+            patch.dict(os.environ, {"DISCORD_BOT_TOKEN": "test-token"}),
+            patch.object(firebase, "get_collection", return_value=[]),
+            patch("discord_api.requests.post", side_effect=[requests.ReadTimeout(), Mock(), Mock()]) as post,
+        ):
+            for _ in range(2):
+                self.assertTrue(commentator.send_to_discord_api("123", "text", "guild")["success"])
+            first, retry, following = post.call_args_list
+            self.assertEqual(first, retry)
+            payload = first.kwargs["json"]
+            self.assertIs(payload["enforce_nonce"], True)
+            self.assertTrue(0 < len(payload["nonce"]) <= 25)
+            self.assertNotEqual(payload["nonce"], following.kwargs["json"]["nonce"])
+
+    def test_alerts_still_post_once(self):
+        client = main.DiscordAPI(bot_token="test-token", guild_id="guild")
+        with patch("discord_api.requests.post", side_effect=requests.ReadTimeout()) as post:
+            with self.assertRaises(requests.ReadTimeout):
+                client.send_channel_message("123", "alert")
+            post.assert_called_once()
+
+    def test_commentator_uses_bot_auth_and_never_resends_on_http_error(self):
         commentator = main.ZwiftCommentator.__new__(main.ZwiftCommentator)
         with (
             patch.dict(os.environ, {"DISCORD_BOT_TOKEN": "test-token"}),
@@ -259,6 +302,7 @@ class DiscordPostTests(unittest.TestCase):
             self.assertEqual(post.call_args.args[0], "https://discord.com/api/v10/channels/123/messages")
             self.assertEqual(post.call_args.kwargs["headers"]["Authorization"], "Bot test-token")
             self.assertEqual(post.call_args.kwargs["json"], {
+                "nonce": ANY, "enforce_nonce": True,
                 "content": "<@42> @everyone", "allowed_mentions": {"parse": []},
             })
             post.return_value.raise_for_status.side_effect = requests.HTTPError()
