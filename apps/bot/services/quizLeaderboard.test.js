@@ -77,8 +77,8 @@ test("the board ranks by score, then by correct guesses", async () => {
   assert.deepEqual(ranked.map((entry) => entry.score), [2, 0, -1]);
 
   const board = formatLeaderboard(ranked, { limit: 2, highlightUserId: "low" });
-  assert.match(board, /^🥇 <@high> — \*\*2\*\*\n🥈 <@mid> — \*\*0\*\*/);
-  assert.match(board, /🥉 <@low> — \*\*-1\*\*/);
+  assert.match(board, /^🥇 <@high>: \*\*2\*\*\n🥈 <@mid>: \*\*0\*\*/);
+  assert.match(board, /🥉 <@low>: \*\*-1\*\*/);
   assert.equal(yourRankLine(ranked, "low"), "You are **3rd** with **-1** (0 correct, 1 wrong).");
   assert.equal(yourRankLine(ranked, "new"), "You have no score yet — guess on the next quiz.");
   assert.equal(formatLeaderboard([]), null);

@@ -32,7 +32,7 @@ function formatLeaderboard(entries, { limit = 10, highlightUserId = null } = {})
   if (ranked.length === 0) return null;
 
   const medal = (place) => (place === 1 ? "🥇" : place === 2 ? "🥈" : place === 3 ? "🥉" : `${place}.`);
-  const line = (entry, place) => `${medal(place)} <@${entry.userId}> — **${entry.score}**`;
+  const line = (entry, place) => `${medal(place)} <@${entry.userId}>: **${entry.score}**`;
   const shown = ranked.slice(0, limit);
   const lines = shown.map((entry, index) => line(entry, index + 1));
 
