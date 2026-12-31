@@ -154,7 +154,7 @@ export default function MembershipAdminPage() {
 
       <Heading size="sm" mb={1}>Totals per year</Heading>
       <Text fontSize="sm" color="gray.400" mb={3}>
-        Parentheses show expected subscription payments and amounts. The subscription count includes these renewals.
+        Parentheses show projections. Subscriptions include prepaid members. Only expected charges contribute to projected amounts.
       </Text>
       <TableContainer mb={8}>
         <Table size="sm">
@@ -183,7 +183,7 @@ export default function MembershipAdminPage() {
                   <Td isNumeric>{t.payments}</Td>
                   <Td isNumeric>{t.avgPaymentDkk == null ? '—' : average.format(t.avgPaymentDkk)}</Td>
                   <Td isNumeric>{t.count}</Td>
-                  <Td isNumeric>{t.subscriptions}{expected && ` (${t.subscriptionPayments})`}</Td>
+                  <Td isNumeric>{t.year > year && t.subscriptions > 0 ? `(${t.subscriptions})` : t.subscriptions}</Td>
                   <Td isNumeric>{expected ? `(${t.subscriptionTotalDkk})` : t.subscriptionTotalDkk}</Td>
                   <Td isNumeric>{expected ? `(${subAverage})` : subAverage}</Td>
                 </Tr>
