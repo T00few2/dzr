@@ -39,8 +39,8 @@ function defaultReminderTexts({ siteOrigin }) {
     ),
     connect_intervals: wrap(
       "**Har du prøvet DZR Coach?**",
-      "Som ⭐ Klub Medlem kan du bruge DZR Coach – en træningscoach her på Discord, der kender dine data og svarer på spørgsmål om din træning.",
-      `Forbind intervals.icu på ${site}/members-zone/my-pages/coach eller skriv \`/coach\` på serveren.`,
+      "Skriv `/coach` på serveren, så kan du spørge **DZR Coach** om din træning i en privat besked.",
+      `Du kan også komme i gang på ${site}/members-zone/my-pages/coach ved at forbinde din intervals.icu-konto.`,
     ),
     join_companion: wrap(
       "**Er du med i DZR-klubben i Zwift Companion?**",

@@ -67,7 +67,8 @@ function defaultOnboardingTexts({ siteOrigin, channels }) {
     ].join("\n"),
     connect_intervals: [
       "**Velkommen som ⭐ Klub Medlem 🥳**",
-      `Som klubmedlem kan du bruge **DZR Coach**. Forbind intervals.icu på ${site}/members-zone/my-pages/coach eller skriv \`/coach\` på serveren, og coachen skriver til dig.`,
+      "Skriv `/coach` på serveren, så får du en privat besked fra **DZR Coach**. Spørg fx, hvordan du skal træne i morgen.",
+      `Du kan også komme i gang på ${site}/members-zone/my-pages/coach ved at forbinde din intervals.icu-konto.`,
       `Leder du efter et hold? Se <#${channels.teamsLookingForRiders}> eller spørg mig.`,
       "Disse hold søger ryttere lige nu: {teams}.",
     ].join("\n"),

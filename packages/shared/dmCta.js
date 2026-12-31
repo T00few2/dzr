@@ -3,7 +3,7 @@ const actions = {
   become_club_member: ["join", "/join", "⭐ Bliv klubmedlem"],
   link_zwift_id_join: ["link_zwift_id", "/join/zwift-id", "🔗 Tilknyt Zwift ID"],
   renew_membership: ["renewal", "/members-zone/my-pages/membership", "💚 Forny medlemskab"],
-  connect_intervals: ["connect_intervals", "/members-zone/my-pages/coach", "📊 Forbind Intervals.icu"],
+  connect_intervals: ["connect_intervals", "/members-zone/my-pages/coach", "🚴 Kom i gang med DZR Coach"],
   coach_setup: ["coach_setup", "/intervals/connected", "🚴 Indstil DZR Coach"],
   coach_settings: ["coach_settings", "/members-zone/my-pages", "⚙️ Åbn Coach på Mine sider"],
 };

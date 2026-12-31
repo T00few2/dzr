@@ -25,6 +25,10 @@ for (const [step, campaign, path] of [
       assert.equal(payload.components.length, 1);
       const button = payload.components[0].toJSON().components[0];
       assert.equal(button.style, ButtonStyle.Link);
+      if (campaign === "connect_intervals") {
+        assert.match(payload.content, /\/coach[\s\S]*intervals\.icu/);
+        assert.match(button.label, /DZR Coach/);
+      }
       const url = new URL(button.url);
       assert.equal(url.origin + url.pathname, siteOrigin + path);
       assert.deepEqual(Object.fromEntries(url.searchParams), {

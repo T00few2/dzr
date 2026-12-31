@@ -100,7 +100,7 @@ async function handleAnnouncerPreviewDm(interaction) {
   try {
     const { db } = require("../services/firebase");
     await interaction.user.send(dmPayload(reminderText(step, await loadSettings(db)), [step], 1).payload);
-    await interaction.editReply({ content: `✅ Påmindelsen for \`${step}\` er sendt til dig som DM (uden svarknapper). Intet er gemt.` });
+    await interaction.editReply({ content: `✅ Påmindelsen for \`${step}\` er sendt til dig som DM (uden knapper til feedback). Intet er gemt.` });
   } catch (error) {
     await interaction.editReply({ content: `⚠️ Kunne ikke sende DM (${error.message}).` });
   }
