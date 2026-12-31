@@ -65,3 +65,50 @@ test('most recent eligible unique visit before checkout, bounded by date, season
   rows.a.completedAt = day + 1;
   assert.equal(paid(day * 3), undefined);
 });
+
+test('Discord auto-link uses the authenticated ID and saved onboarding UTMs', async () => {
+  const calls = [];
+  const saved = dmUtm('join', 'initial');
+  const { POST } = loadCommonJs(compile('api/onboarding/discord/link-from-session/route'), {
+    'next/server': { NextResponse: Response },
+    'next-auth/jwt': { getToken: async () => ({ discordId: 'authenticated' }) },
+    '@/app/lib/dmAttribution': { recordVisit: (...args) => calls.push(args) },
+    '@/app/api/onboarding/_lib/session': {
+      ensureOnboardingSession: async () => ({ session: { utm: saved } }),
+      updateOnboardingSession() {}, applyOnboardingCookie() {},
+    },
+  });
+  assert.equal((await POST({ discordId: 'untrusted' })).status, 200);
+  assert.deepEqual(calls, [['authenticated', saved]]);
+});
+
+test('renewal login preserves the full callback and the visit endpoint ignores client identity', async () => {
+  const calls = [];
+  let token = null;
+  const auth = { getToken: async () => token };
+  const { middleware } = loadCommonJs(compile('../middleware'), {
+    'next-auth/jwt': auth,
+    'next/server': { NextResponse: { redirect: url => url } },
+    '@/app/lib/sharedConstants': {},
+    '@/app/lib/eventEditor': {},
+  });
+  const nextUrl = new URL('https://example.test/members-zone/my-pages/membership?' + new URLSearchParams(utm));
+  nextUrl.clone = () => new URL(nextUrl);
+  const login = await middleware({ nextUrl });
+  assert.equal(login.pathname, '/login');
+  assert.equal(login.searchParams.get('callbackUrl'), nextUrl.pathname + nextUrl.search);
+
+  const { POST } = loadCommonJs(compile('api/dm-visit/route'), {
+    'next-auth/jwt': auth,
+    '@/app/lib/dmAttribution': { recordVisit: id => calls.push(id) },
+    '@/app/api/onboarding/_lib/session': {},
+  });
+  const request = () => new Request('https://example.test/api/dm-visit', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ ...utm, discordId: 'spoof' }),
+  });
+  await POST(request());
+  token = { discordId: 'member' };
+  await POST(request());
+  assert.deepEqual(calls, ['member']);
+});

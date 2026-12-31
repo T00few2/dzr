@@ -241,6 +241,7 @@ function loadOnboardingModules(f) {
     getOnboardingSessionFromRequest: async () => ({ sessionId, session: f.state.docs.get(`onboarding_sessions/${sessionId}`) }),
   };
   const dependencies = {
+    '@/app/lib/dmAttribution': { recordLink() {} },
     '@/app/utils/firebaseAdminConfig': { adminDb: f.db },
     '@/app/utils/discordRoleSync': f.website,
     '@/app/api/onboarding/_lib/session': session,

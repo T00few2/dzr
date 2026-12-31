@@ -1,5 +1,7 @@
 'use client'
 
+import { useDmVisit } from '@/app/lib/useDmVisit'
+
 import MembershipSubscription, { fetchSubscription, type SubscriptionView } from '@/components/MembershipSubscription'
 import MembershipAmount from '@/components/MembershipAmount'
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -31,6 +33,7 @@ import { useMembershipDate, fetchMembershipSettings, type MembershipSettings } f
 import LoadingSpinnerMemb from '@/components/LoadingSpinnerMemb'
 
 function MembershipContent() {
+  useDmVisit('renewal')
   const { data: session, status } = useSession()
   const router = useRouter()
   const toast = useToast()

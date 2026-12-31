@@ -1,3 +1,4 @@
+import { recordLink } from '@/app/lib/dmAttribution'
 import { readMembershipCoverage } from '@/app/api/membership/coverage'
 import { NextResponse } from 'next/server'
 import { adminDb } from '@/app/utils/firebaseAdminConfig'
@@ -55,6 +56,7 @@ export async function POST(req: Request) {
       },
     })
 
+    recordLink(discordId, 'link_zwift_id')
     return NextResponse.json({ success: true, zwiftId }, { status: 200 })
   } catch (err: any) {
     return NextResponse.json({ error: err?.message || 'Failed to save Zwift ID' }, { status: 500 })

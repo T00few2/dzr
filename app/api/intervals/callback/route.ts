@@ -1,5 +1,6 @@
 import { dmCta } from '@/packages/shared/dmCta'
 import { siteOrigin } from '@/packages/shared/constants.json'
+import { recordLink } from '@/app/lib/dmAttribution'
 import { NextResponse } from 'next/server'
 import { admin, adminDb } from '@/app/utils/firebaseAdminConfig'
 import { sendCoachDm } from '@/app/api/admin/_lib/discord'
@@ -119,6 +120,7 @@ export async function GET(req: Request) {
       console.warn('intervals callback: could not DM user', discordId, dmErr)
     }
 
+    recordLink(discordId, 'connect_intervals')
     return NextResponse.redirect(new URL('/intervals/connected', req.url))
   } catch (err: any) {
     console.error('intervals callback error:', err)
