@@ -154,7 +154,7 @@ export default function MembershipAdminPage() {
 
       <Heading size="sm" mb={1}>Totals per year</Heading>
       <Text fontSize="sm" color="gray.400" mb={3}>
-        Parentheses show projections. Subscriptions include prepaid members. Only expected charges contribute to projected amounts.
+        Parentheses mark next year’s projected subscription count, total and average. The count includes prepaid members. Only expected charges affect the total and average.
       </Text>
       <TableContainer mb={8}>
         <Table size="sm">
@@ -174,7 +174,8 @@ export default function MembershipAdminPage() {
             {totals === 'error' ? (
               <Tr><Td colSpan={8} role="alert" color="red.300">Could not load totals</Td></Tr>
             ) : totals.map((t) => {
-              const expected = t.year > year && t.subscriptionPayments > 0
+              const isNextYear = t.year === year + 1
+              const expected = isNextYear && t.subscriptionPayments > 0
               const subAverage = t.avgSubscriptionDkk == null ? '—' : average.format(t.avgSubscriptionDkk)
               return (
                 <Tr key={t.year}>
@@ -183,7 +184,7 @@ export default function MembershipAdminPage() {
                   <Td isNumeric>{t.payments}</Td>
                   <Td isNumeric>{t.avgPaymentDkk == null ? '—' : average.format(t.avgPaymentDkk)}</Td>
                   <Td isNumeric>{t.count}</Td>
-                  <Td isNumeric>{t.year > year && t.subscriptions > 0 ? `(${t.subscriptions})` : t.subscriptions}</Td>
+                  <Td isNumeric>{isNextYear && t.subscriptions > 0 ? `(${t.subscriptions})` : t.subscriptions}</Td>
                   <Td isNumeric>{expected ? `(${t.subscriptionTotalDkk})` : t.subscriptionTotalDkk}</Td>
                   <Td isNumeric>{expected ? `(${subAverage})` : subAverage}</Td>
                 </Tr>
