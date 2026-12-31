@@ -6,6 +6,7 @@ const DISCORD_GUILD_ID = (process.env.DISCORD_GUILD_ID || DISCORD_GUILD_ID_DEFAU
 const pending = new Map<string, Promise<string[] | null>>()
 let limitedUntil = 0
 let bucketReset = 0
+const MAX_CONCURRENT_LOOKUPS = 4
 const MAX_WAIT_MS = 1500
 
 /** Guild roles for a member, read with the bot token. [] if not in the guild, null if Discord could not answer. */
@@ -14,7 +15,7 @@ export async function fetchMemberRolesViaBot(discordId: string, source: "login" 
   if (!botToken || !discordId) return null
   const active = pending.get(discordId)
   if (active) return active
-  if (Date.now() < limitedUntil) return null
+  if (pending.size >= MAX_CONCURRENT_LOOKUPS || Date.now() < limitedUntil) return null
   const lookup = readRoles(discordId, botToken, source).catch(error => {
     const timeout = error?.name === 'TimeoutError'
     const kind = timeout ? 'timeout' : error instanceof SyntaxError ? 'invalid-json' : 'request'
@@ -49,20 +50,16 @@ async function readRoles(discordId: string, botToken: string, lookup: string): P
     const delay = seconds > 0 && Number.isFinite(seconds) ? Math.ceil(seconds * 1000) : 1000
     limitedUntil = Math.max(limitedUntil, Date.now() + delay)
     const retry = attempt === 0 && limitedUntil <= deadline
-    captureMessage('Discord member lookup rate limited', {
-      level: 'warning',
-      tags: { lookup },
-      extra: { status: 429, attempt: attempt + 1, retryAfterMs: delay, action: retry ? 'wait' : 'defer' },
-    })
-    if (!retry) return null
+    if (!retry) {
+      captureMessage('Discord member lookup rate limited', {
+        level: 'warning', tags: { lookup },
+        extra: { status: 429, attempt: attempt + 1, retryAfterMs: delay, action: 'defer' },
+      })
+      return null
+    }
     await new Promise(resolve => setTimeout(resolve, delay))
     if (Date.now() < Math.max(bucketReset, limitedUntil)) return null
     res = await request()
-    captureMessage('Discord member lookup retry completed', {
-      level: res.ok || res.status === 404 ? 'info' : 'warning',
-      tags: { lookup, outcome: res.ok || res.status === 404 ? 'answered' : 'failed' },
-      extra: { status: res.status },
-    })
   }
   // The final successful request in a bucket also tells us when it resets.
   if (res.ok && res.headers.get('X-RateLimit-Remaining') === '0') {
@@ -84,7 +81,7 @@ const adminChecks = new Map<string, { admin: boolean; at: number }>()
 /**
  * The login token sets isAdmin once, and the session lasts up to 30 days.
  * This rechecks the Admin role on Discord (cached 5 minutes), so removing the role takes effect quickly.
- * On outage, keep the last confirmed decision if available. A stale token must not restore a revoked role.
+ * After expiry, require fresh confirmation even if the JWT still claims admin.
  */
 export async function isAdminNow(token: unknown): Promise<boolean> {
   const t = (token || {}) as { isAdmin?: unknown; discordId?: unknown }
@@ -96,7 +93,7 @@ export async function isAdminNow(token: unknown): Promise<boolean> {
   if (cached && Date.now() - cached.at < ADMIN_CHECK_TTL_MS) return cached.admin
 
   const roles = await fetchMemberRolesViaBot(discordId, 'admin').catch(() => null)
-  if (roles === null) return cached?.admin ?? true
+  if (roles === null) return false
   const admin = roles.includes(ADMIN_ROLE_ID)
   adminChecks.set(discordId, { admin, at: Date.now() })
   return admin
