@@ -224,18 +224,6 @@ export function yearlyTotals(payments: FirestoreRecord[], members: ReportingMemb
     }
   }
 
-  function addPayment(year: number, amount: number, subscription: boolean) {
-    if (!Number.isFinite(amount)) return
-    const ore = Math.round(amount * 100)
-    const total = row(year)
-    total.payments++
-    total.totalOre += ore
-    if (subscription) {
-      total.subscriptionPayments++
-      total.subscriptionOre += ore
-    }
-  }
-
   const lastYear = now.getUTCFullYear() + (now.getUTCMonth() >= 6 ? 1 : 0)
   for (let year = 2025; year <= lastYear; year++) row(year)
   for (const { coverage, activeSubscription } of members) {
@@ -247,7 +235,8 @@ export function yearlyTotals(payments: FirestoreRecord[], members: ReportingMemb
         total.subscriptions++
       }
       if (status === 'subscription_expected' && activeSubscription?.amountDkk != null) {
-        addPayment(year, activeSubscription.amountDkk, true)
+        total.subscriptionPayments++
+        total.subscriptionOre += Math.round(activeSubscription.amountDkk * 100)
       }
     }
   }
@@ -255,7 +244,16 @@ export function yearlyTotals(payments: FirestoreRecord[], members: ReportingMemb
   for (const payment of payments) {
     if (!succeeded(payment)) continue
     const date = paymentDate(payment.paidAt || payment.createdAt)
-    if (date) addPayment(date.getUTCFullYear(), Number(payment.amountDkk), isSubscription(payment))
+    const amount = Number(payment.amountDkk)
+    if (!date || date.getUTCFullYear() > now.getUTCFullYear() || !Number.isFinite(amount)) continue
+    const total = row(date.getUTCFullYear())
+    const ore = Math.round(amount * 100)
+    total.payments++
+    total.totalOre += ore
+    if (isSubscription(payment)) {
+      total.subscriptionPayments++
+      total.subscriptionOre += ore
+    }
   }
 
   return Object.keys(totals).map(Number).sort((a, b) => b - a).map(year => {

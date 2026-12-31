@@ -25,8 +25,8 @@ const amountFields = [
 const average = new Intl.NumberFormat('en', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false })
 
 const totalColumns = [
-  ['Amount DKK', 'Payments received in the calendar year. Next year includes expected subscription payments.'],
-  ['Payments', 'Number of payments in the calendar year. Next year includes expected subscription payments.'],
+  ['Amount DKK', 'Payments received in the calendar year.'],
+  ['Payments', 'Number of payments received in the calendar year.'],
   ['Avg payment DKK', 'Average per payment. Memberships paid for in previous years do not affect the average.'],
   ['Members', 'Unique members covered for the year, including expected renewals for next year.'],
   ['Subscriptions', 'Unique members covered by subscription payments or an active agreement, including prepaid memberships.'],
@@ -152,7 +152,10 @@ export default function MembershipAdminPage() {
 
       <DifMembershipReporting currentYear={year} report={report} onReport={setReport} />
 
-      <Heading size="sm" mb={3}>Totals per year</Heading>
+      <Heading size="sm" mb={1}>Totals per year</Heading>
+      <Text fontSize="sm" color="gray.400" mb={3}>
+        Parentheses show expected subscription payments and amounts. The subscription count includes these renewals.
+      </Text>
       <TableContainer mb={8}>
         <Table size="sm">
           <Thead>
@@ -170,18 +173,22 @@ export default function MembershipAdminPage() {
           <Tbody>
             {totals === 'error' ? (
               <Tr><Td colSpan={8} role="alert" color="red.300">Could not load totals</Td></Tr>
-            ) : totals.map((t) => (
-              <Tr key={t.year}>
-                <Td>{t.year}</Td>
-                <Td isNumeric>{t.totalAmountDkk}</Td>
-                <Td isNumeric>{t.payments}</Td>
-                <Td isNumeric>{t.avgPaymentDkk == null ? '—' : average.format(t.avgPaymentDkk)}</Td>
-                <Td isNumeric>{t.count}</Td>
-                <Td isNumeric>{t.subscriptions}</Td>
-                <Td isNumeric>{t.subscriptionTotalDkk}</Td>
-                <Td isNumeric>{t.avgSubscriptionDkk == null ? '—' : average.format(t.avgSubscriptionDkk)}</Td>
-              </Tr>
-            ))}
+            ) : totals.map((t) => {
+              const expected = t.year > year && t.subscriptionPayments > 0
+              const subAverage = t.avgSubscriptionDkk == null ? '—' : average.format(t.avgSubscriptionDkk)
+              return (
+                <Tr key={t.year}>
+                  <Td>{t.year}</Td>
+                  <Td isNumeric>{t.totalAmountDkk}</Td>
+                  <Td isNumeric>{t.payments}</Td>
+                  <Td isNumeric>{t.avgPaymentDkk == null ? '—' : average.format(t.avgPaymentDkk)}</Td>
+                  <Td isNumeric>{t.count}</Td>
+                  <Td isNumeric>{t.subscriptions}{expected && ` (${t.subscriptionPayments})`}</Td>
+                  <Td isNumeric>{expected ? `(${t.subscriptionTotalDkk})` : t.subscriptionTotalDkk}</Td>
+                  <Td isNumeric>{expected ? `(${subAverage})` : subAverage}</Td>
+                </Tr>
+              )
+            })}
           </Tbody>
         </Table>
       </TableContainer>
