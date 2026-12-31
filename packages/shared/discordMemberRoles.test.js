@@ -108,3 +108,21 @@ test('a burst of distinct lookups is bounded and frees capacity on completion', 
   assert.equal(burst[4], null);
   assert.deepEqual(await read('5'), []);
 });
+
+test('a concurrent 429 extending the cooldown warns for the abandoned admin retry', async () => {
+  const { isAdminNow, fetchMemberRolesViaBot, advance, events, calls } = setup([
+    limited(0.25), limited(10), Response.json({ roles: ['admin'] }),
+  ]);
+  const token = { isAdmin: true, discordId: '1' };
+  const results = await Promise.all([isAdminNow(token), fetchMemberRolesViaBot('2')]);
+  assert.deepEqual(results, [false, null]);
+  assert.equal(events.length, 2);
+  const warning = events.find(event => event.tags.lookup === 'admin');
+  assert.equal(warning.level, 'warning');
+  assert.equal(warning.extra.action, 'defer');
+  assert.equal(warning.extra.attempt, 1);
+  assert.equal(await isAdminNow(token), false);
+  assert.equal(calls.length, 2);
+  advance(10000);
+  assert.equal(await isAdminNow(token), true);
+});

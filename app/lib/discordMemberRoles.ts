@@ -50,15 +50,14 @@ async function readRoles(discordId: string, botToken: string, lookup: string): P
     const delay = seconds > 0 && Number.isFinite(seconds) ? Math.ceil(seconds * 1000) : 1000
     limitedUntil = Math.max(limitedUntil, Date.now() + delay)
     const retry = attempt === 0 && limitedUntil <= deadline
-    if (!retry) {
+    if (retry) await new Promise(resolve => setTimeout(resolve, delay))
+    if (!retry || Date.now() < Math.max(bucketReset, limitedUntil)) {
       captureMessage('Discord member lookup rate limited', {
         level: 'warning', tags: { lookup },
         extra: { status: 429, attempt: attempt + 1, retryAfterMs: delay, action: 'defer' },
       })
       return null
     }
-    await new Promise(resolve => setTimeout(resolve, delay))
-    if (Date.now() < Math.max(bucketReset, limitedUntil)) return null
     res = await request()
   }
   // The final successful request in a bucket also tells us when it resets.
