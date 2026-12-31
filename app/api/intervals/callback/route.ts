@@ -1,3 +1,5 @@
+import { dmCta } from '@/packages/shared/dmCta'
+import { siteOrigin } from '@/packages/shared/constants.json'
 import { NextResponse } from 'next/server'
 import { admin, adminDb } from '@/app/utils/firebaseAdminConfig'
 import { sendCoachDm } from '@/app/api/admin/_lib/discord'
@@ -90,7 +92,9 @@ export async function GET(req: Request) {
     try {
       const profile = await ensureDefaultCoachProfile(discordId)
       if (!profile?.howItWorksSentAt) {
-        const sent = await sendCoachDm(discordId, coachSetupPointerText())
+        const text = coachSetupPointerText()
+        const link = dmCta(text, 'coach_setup', siteOrigin)
+        const sent = await sendCoachDm(discordId, link?.content || text, link || undefined)
         if (sent) {
           const stampedAt = new Date().toISOString()
           await adminDb

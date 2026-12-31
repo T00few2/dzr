@@ -416,7 +416,7 @@ export async function sendChannelMessage(channelId: string, payload: any) {
   })
 }
 
-export async function sendDm(userId: string, content: string, opts?: { token?: string }) {
+export async function sendDm(userId: string, content: string, opts?: { token?: string; link?: { label: string; url: string } }) {
   const token = opts?.token
   const headers = token ? botHeaders(true, token) : botHeaders()
   const ch = await fetch('https://discord.com/api/v10/users/@me/channels', {
@@ -430,7 +430,10 @@ export async function sendDm(userId: string, content: string, opts?: { token?: s
     const msg = await fetch(`https://discord.com/api/v10/channels/${channel.id}/messages`, {
       method: 'POST',
       headers,
-      body: JSON.stringify({ content: chunk, flags: 4 }),
+      body: JSON.stringify({
+        content: chunk, flags: 4,
+        components: opts?.link ? [{ type: 1, components: [{ type: 2, style: 5, label: opts.link.label, url: opts.link.url }] }] : undefined,
+      }),
     })
     if (!msg.ok) return false
   }
@@ -453,10 +456,10 @@ export function splitDiscordContent(content: string, limit = 1900) {
 }
 
 /** Coach lifecycle DMs (connect / disconnect) must land in the DZR Coach thread. */
-export async function sendCoachDm(userId: string, content: string) {
+export async function sendCoachDm(userId: string, content: string, link?: { label: string; url: string }) {
   const token = coachOrClubToken()
   if (!process.env.COACH_BOT_TOKEN) {
     console.warn('sendCoachDm: COACH_BOT_TOKEN is not set; using club bot token')
   }
-  return sendDm(userId, content, { token })
+  return sendDm(userId, content, { token, link })
 }
