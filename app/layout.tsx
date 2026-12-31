@@ -13,14 +13,20 @@ export const metadata: Metadata = {
   },
 };
 
-// Register before Next's client runtime so an incomplete startup chunk can be retried.
-const recoverFromTruncatedChunk = `
+// Register before Next's client runtime so a failed startup chunk can be retried.
+const recoverFromFailedChunk = `
   (() => {
     function retry(event) {
-      if (!(event instanceof ErrorEvent) || event.error?.name !== 'SyntaxError'
-          || !event.message.endsWith('Unexpected end of input') || !event.filename) return;
+      let filename;
+      if (event instanceof ErrorEvent && event.error?.name === 'SyntaxError'
+          && event.message.endsWith('Unexpected end of input')) {
+        filename = event.filename;
+      } else if (event.target instanceof HTMLScriptElement) {
+        filename = event.target.src;
+      }
+      if (!filename) return;
 
-      const source = new URL(event.filename, location.href);
+      const source = new URL(filename, location.href);
       if (source.origin !== location.origin
           || !source.pathname.startsWith('/_next/static/')
           || !source.pathname.endsWith('.js')) return;
@@ -35,8 +41,9 @@ const recoverFromTruncatedChunk = `
       location.reload();
     }
 
-    window.addEventListener('error', retry);
-    window.addEventListener('load', () => window.removeEventListener('error', retry), { once: true });
+    // Script resource errors don't bubble. Capture them as well as parser errors.
+    window.addEventListener('error', retry, true);
+    window.addEventListener('load', () => window.removeEventListener('error', retry, true), { once: true });
   })();
 `;
 
@@ -49,7 +56,7 @@ export default async function RootLayout({
   return (
     <html lang="en">
       <head>
-        <script dangerouslySetInnerHTML={{ __html: recoverFromTruncatedChunk }} />
+        <script dangerouslySetInnerHTML={{ __html: recoverFromFailedChunk }} />
       </head>
       <body>
         <AppShell series={series}>{children}</AppShell>
