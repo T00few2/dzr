@@ -17,6 +17,7 @@
  *
  * The one duplicate left is a crash between a successful send and step 3.
  */
+const { dmPayload, delivered } = require("./dmPayload");
 const shared = require("../constants.json");
 const { resolveOnboardingTexts, renderTemplate } = require("./onboardingTexts");
 
@@ -120,7 +121,7 @@ async function claimKeys(db, discordId, keys, nowMs) {
 }
 
 /** Transaction 3. outcome: "sent" | "dm_closed" | "error". Always clears the lease. */
-async function finishKeys(db, discordId, keys, outcome, now) {
+async function finishKeys(db, discordId, keys, outcome, now, cta) {
   const ref = db.collection(COLLECTION).doc(String(discordId));
   await db.runTransaction(async (tx) => {
     await tx.get(ref);
@@ -131,7 +132,7 @@ async function finishKeys(db, discordId, keys, outcome, now) {
       if (outcome === "dm_closed") patch[key].dmFailedAt = now;
     }
     // lastBotDmAt is shared with the announcer's DM reminders, so the two never DM back to back.
-    tx.set(ref, outcome === "sent" ? { steps: patch, lastBotDmAt: now } : { steps: patch }, { merge: true });
+    tx.set(ref, outcome === "sent" ? { steps: patch, lastBotDmAt: now, ...delivered(cta, now) } : { steps: patch }, { merge: true });
   });
 }
 
@@ -225,12 +226,15 @@ async function runOnboarding({ client, member, trigger, deps } = {}) {
 
   const texts = d.loadTexts ? await d.loadTexts(d.db) : DEFAULT_TEXTS;
   let outcome = "error";
+  let cta;
   try {
     const content = buildMessage(claimed, status, await extrasFor(claimed, member, d), texts);
     if (!content) {
       outcome = "sent";
     } else {
-      await member.send({ content });
+      const message = dmPayload(content, claimed);
+      await member.send(message.payload);
+      cta = message.cta;
       outcome = "sent";
     }
   } catch (error) {
@@ -239,7 +243,7 @@ async function runOnboarding({ client, member, trigger, deps } = {}) {
   }
 
   try {
-    await finishKeys(d.db, id, claimed, outcome, now);
+    await finishKeys(d.db, id, claimed, outcome, now, cta);
   } catch (error) {
     console.warn("Onboarding finish write failed:", error?.message || error);
   }

@@ -34,13 +34,13 @@ function defaultReminderTexts({ siteOrigin }) {
     ].join("\n\n"),
     link_zwift_id_join: wrap(
       "**Du mangler stadig at linke dit Zwift ID**",
-      `Gør det her: ${site}/join/zwift-id – så er du både ⭐ Klub Medlem og ✅ Verificeret Medlem.`,
+      `Tilknyt dit Zwift ID på ${site}/join/zwift-id – så er du både ⭐ Klub Medlem og ✅ Verificeret Medlem.`,
       "Kender du ikke dit Zwift ID? Skriv dit navn, som det står på Zwift/ZwiftPower, til mig her – så finder jeg dig.",
     ),
     connect_intervals: wrap(
       "**Har du prøvet DZR Coach?**",
       "Som ⭐ Klub Medlem kan du bruge DZR Coach – en træningscoach her på Discord, der kender dine data og svarer på spørgsmål om din træning.",
-      "Skriv `/coach` på serveren, så får du et link til at forbinde din intervals.icu-konto.",
+      `Forbind intervals.icu på ${site}/members-zone/my-pages/coach eller skriv \`/coach\` på serveren.`,
     ),
     join_companion: wrap(
       "**Er du med i DZR-klubben i Zwift Companion?**",
@@ -49,7 +49,7 @@ function defaultReminderTexts({ siteOrigin }) {
     ),
     renew_membership: wrap(
       "**Har du fornyet dit DZR-medlemskab for {year}?**",
-      `Dit klubmedlemskab dækker ikke {year} endnu. Forny det her: ${site}/members-zone/my-pages/membership – så beholder du ⭐ Klub Medlem og DZR Coach.`,
+      `Dit klubmedlemskab dækker ikke {year} endnu. Forny det på ${site}/members-zone/my-pages/membership – så beholder du ⭐ Klub Medlem og DZR Coach.`,
       "Slår du automatisk fornyelse med MobilePay til samme sted, skal du ikke tænke på det næste år.",
     ),
   };
