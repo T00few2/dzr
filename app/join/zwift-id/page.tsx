@@ -1,5 +1,7 @@
 'use client'
 
+import { useDmVisit, useDiscordHref } from '@/app/lib/useDmVisit'
+
 import React from 'react'
 import { Box, Button, Container, FormControl, FormLabel, Heading, Input, Stack, Text } from '@chakra-ui/react'
 import { track } from '@vercel/analytics'
@@ -16,6 +18,8 @@ type SessionState = {
 type OnboardingStatusResponse = { membershipAlreadyPaid?: boolean; coveredThroughYear?: number | null; zwiftId?: string | null }
 
 export default function JoinZwiftIdPage() {
+  const discordHref = useDiscordHref('link_zwift_id')
+  useDmVisit('link_zwift_id')
   const router = useRouter()
   const [loading, setLoading] = React.useState(true)
   const [saving, setSaving] = React.useState(false)
@@ -83,8 +87,8 @@ export default function JoinZwiftIdPage() {
           <StepProgressHeader currentStep={3} />
           <Heading color="white">Bliv medlem af DZR - Trin 3 af 3</Heading>
           <Text color="gray.300">Gennemfør betaling før du indtaster dit Zwift ID.</Text>
-          <Button as="a" href="/join/payment" colorScheme="red">
-            Gå til trin 2
+          <Button as="a" href={discordHref || '/join/payment'} colorScheme="red">
+            {discordHref ? 'Fortsæt med Discord' : 'Gå til trin 2'}
           </Button>
         </Stack>
       </Container>

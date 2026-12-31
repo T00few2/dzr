@@ -1,5 +1,7 @@
 'use client'
 
+import { useDmVisit } from '@/app/lib/useDmVisit'
+
 import React, { useEffect, useRef, useState } from 'react'
 import {
   AlertDialog,
@@ -36,6 +38,7 @@ const secondaryButtonProps = {
 }
 
 export default function CoachPage() {
+  useDmVisit('connect_intervals')
   const { data: session, status } = useSession()
   const toast = useToast()
   const cancelDisconnectRef = useRef<HTMLButtonElement>(null)

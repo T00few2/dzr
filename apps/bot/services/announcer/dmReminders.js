@@ -21,6 +21,7 @@
  */
 const { guildMembers } = require("../guildMembers");
 const { ActionRowBuilder, ButtonBuilder, ButtonStyle } = require("discord.js");
+const { dmPayload, delivered } = require("../dmPayload");
 const shared = require("../../constants.json");
 const { DEFAULTS, loadSettings } = require("./settings");
 const { localParts, toMs, DAY_MS } = require("./pacing");
@@ -166,7 +167,7 @@ function defaultDeps(client) {
   };
 }
 
-/** Transaction: re-check and claim. Returns true when this instance may send. season: seasonal steps. */
+/** Transaction: re-check and claim. Returns the claimed count or false. season: seasonal steps. */
 async function claimReminder(db, id, step, now, settings, season = null) {
   const ref = db.collection(COLLECTION).doc(id);
   const dailyRef = db.collection("bot_state").doc(DAILY_STATE);
@@ -187,7 +188,7 @@ async function claimReminder(db, id, step, now, settings, season = null) {
       lastBotDmAt: now,
     }, { merge: true });
     tx.set(dailyRef, { dateKey: today, count: sentToday + 1 }, { merge: true });
-    return true;
+    return claimed.count;
   });
 }
 
@@ -223,10 +224,12 @@ async function maybeRemind(id, { deps, settings, allow = null }) {
   const step = reminderStep(status, inCompanion, renewalDue);
   if (!step || (allow && !allow(step))) return "nothing_due";
   const stepSeason = SEASONAL.has(step) ? season : null;
-  if (!(await claimReminder(deps.db, id, step, now, settings, stepSeason))) return "not_due";
+  const count = await claimReminder(deps.db, id, step, now, settings, stepSeason);
+  if (!count) return "not_due";
+  const message = dmPayload(reminderText(step, settings, season ?? undefined), [step], count, stepSeason, reminderButtons(step));
   try {
     const user = await deps.fetchUser(id);
-    await user.send({ content: reminderText(step, settings, season ?? undefined), components: reminderButtons(step) });
+    await user.send(message.payload);
   } catch (error) {
     if (error?.code === DM_CLOSED) {
       await ref.set({ reminders: { [step]: { dmFailedAt: now } } }, { merge: true });
@@ -237,7 +240,8 @@ async function maybeRemind(id, { deps, settings, allow = null }) {
   }
   // lastAt is a claim. Only a successful Discord send can supply conversation context.
   try {
-    await ref.set({ reminders: { [step]: { sentAt: deps.now() } } }, { merge: true });
+    const sentAt = deps.now();
+    await ref.set({ reminders: { [step]: { sentAt } }, ...delivered(message.cta, sentAt) }, { merge: true });
   } catch (error) {
     console.warn("Could not record reminder delivery:", error?.message || error);
   }
@@ -402,7 +406,10 @@ async function handleReminderInteraction(interaction, deps) {
   const reply = action === "stop"
     ? "Forstået 🔕 Jeg minder dig ikke om det her igen. Skriv til mig, hvis du får brug for hjælp."
     : "Super 👍 Skriv til mig her, hvis du går i stå undervejs.";
-  await interaction.update({ components: [] });
+  // Link rows remain useful after feedback. Older messages only have feedback.
+  const components = (interaction.message?.components || []).filter(row =>
+    row.components.every(button => button.style === ButtonStyle.Link));
+  await interaction.update({ components });
   await interaction.followUp({ content: reply });
 }
 

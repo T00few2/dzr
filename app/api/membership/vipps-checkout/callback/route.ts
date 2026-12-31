@@ -1,3 +1,4 @@
+import { recordPayment } from '@/app/lib/dmAttribution'
 import { syncPaidMembership } from '@/app/api/membership/syncPaidMembership'
 import { reportRecurringError } from '@/packages/shared/recurringError'
 import { NextResponse } from 'next/server'
@@ -106,6 +107,7 @@ export async function POST(req: Request) {
         updatedAt: paidAt,
       }, { merge: true })
 
+      recordPayment(userId, !!local?.onboardingSessionId, local?.coversYears, local?.createdAt, local?.paidAt || paidAt)
       // Update membership record
       if (userId) {
         const roleSync = await syncPaidMembership(userId, fullName, 'membership-callback')

@@ -1,3 +1,4 @@
+import { recordVisit } from '@/app/lib/dmAttribution'
 import { NextResponse } from 'next/server'
 import { getToken } from 'next-auth/jwt'
 import { applyOnboardingCookie, ensureOnboardingSession, updateOnboardingSession } from '@/app/api/onboarding/_lib/session'
@@ -31,6 +32,7 @@ export async function POST(req: Request) {
       discordLinkedAt: new Date().toISOString(),
     })
 
+    recordVisit(discordId, ensured.session.utm)
     const res = NextResponse.json({ linked: true, discordId }, { status: 200 })
     applyOnboardingCookie(res, ensured.cookieValue, ensured.session.expiresAt)
     return res

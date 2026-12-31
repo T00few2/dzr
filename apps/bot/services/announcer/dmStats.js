@@ -73,4 +73,24 @@ function funnel(docs, now, silentDays) {
   return out;
 }
 
-module.exports = { sendsOf, engaged, converted, isSilent, funnel, CONVERTED_BY };
+// Unlike the legacy funnel, include only confirmed deliveries with a tracked CTA.
+function ctaStats(docs) {
+  const rows = {};
+  for (const doc of docs) {
+    if (doc?.test) continue;
+    for (const [key, cta] of Object.entries(doc.dmCtas || {})) {
+      if (!cta.sentAt) continue;
+      const row = (rows[key] ||= { sent: 0, visited: 0, checkout: 0, completed: 0, immediate: 0 });
+      row.sent++;
+      if (cta.visitedAt) row.visited++;
+      if (cta.checkoutAt) row.checkout++;
+      if (cta.completedAt) {
+        row.completed++;
+        if (cta.completedAt - cta.visitedAt <= 30 * 60000) row.immediate++;
+      }
+    }
+  }
+  return rows;
+}
+
+module.exports = { ctaStats, sendsOf, engaged, converted, isSilent, funnel, CONVERTED_BY };

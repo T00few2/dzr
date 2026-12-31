@@ -1,5 +1,7 @@
 'use client'
 
+import { useDmVisit, useDiscordHref } from '@/app/lib/useDmVisit'
+
 import React from 'react'
 import {
   Badge,
@@ -84,6 +86,8 @@ function Step({ number, icon, label }: StepProps) {
 }
 
 export default function JoinIndexPage() {
+  const discordHref = useDiscordHref()
+  useDmVisit('join')
   const [kontingentText, setKontingentText] = React.useState<string>('Valgfrit beløb')
   const [kontingentRange, setKontingentRange] = React.useState<string | null>(null)
 
@@ -179,7 +183,7 @@ export default function JoinIndexPage() {
             )}
             <Button
               as="a"
-              href="/join/discord"
+              href={discordHref}
               colorScheme="red"
               size="lg"
               leftIcon={<FaDiscord />}

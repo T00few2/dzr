@@ -1,3 +1,4 @@
+import { recordVisit } from '@/app/lib/dmAttribution'
 import { NextResponse } from 'next/server'
 import { applyOnboardingCookie, getOnboardingSessionFromRequest, updateOnboardingSession } from '@/app/api/onboarding/_lib/session'
 import { syncAccessRoles } from '@/app/utils/discordRoleSync'
@@ -110,6 +111,7 @@ export async function GET(req: Request) {
       console.error('[onboarding] role sync failed', err)
     }
 
+    recordVisit(discordId, ensured.session.utm)
     const nextUrl = new URL('/join/payment', getBaseUrl(req))
     const res = NextResponse.redirect(nextUrl.toString())
     applyOnboardingCookie(res, ensured.cookieValue, ensured.session.expiresAt)

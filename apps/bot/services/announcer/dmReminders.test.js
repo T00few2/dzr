@@ -222,6 +222,7 @@ test("a new season's claim starts the count over and clears last season's button
   ctx.db.docs.set(`${COLLECTION}/23`, { reminders: { renew_membership: { season: 2026, count: 3, lastAt: new Date("2026-01-10T12:00:00Z"), snoozedAt: new Date("2026-01-11T12:00:00Z") } } });
   assert.deepEqual(await look(ctx, "23"), [{ id: "23", outcome: "sent:renew_membership" }]);
   const entry = ctx.db.docs.get(`${COLLECTION}/23`).reminders.renew_membership;
+  assert.ok(ctx.db.docs.get(`${COLLECTION}/23`).dmCtas.renewal_2027_initial.sentAt);
   assert.equal(entry.count, 1);
   assert.equal(entry.season, 2027);
   assert.equal(entry.snoozedAt, null);
@@ -399,4 +400,17 @@ test("repeated gateway limits defer the next tick without claiming the day", asy
   assert.equal(await runReminderSweep(null, { deps }), null);
   deps.now = () => new Date(+SWEEP_AT + 61000);
   assert.deepEqual(sentSteps(await runReminderSweep(null, { deps })), ["a:connect_intervals"]);
+});
+
+test("renewal variants follow the count returned by each claim", async () => {
+  const ctx = seasonSetup(() => true);
+  for (const variant of ["initial", "reminder_1", "reminder_2"]) {
+    await look(ctx, "55");
+    const { content, components } = ctx.sent.at(-1).payload;
+    assert.doesNotMatch(content, /utm_|https:/);
+    assert.equal(new URL(components[0].components[0].data.url).searchParams.get("utm_content"), variant);
+    assert.equal(components[1].components.length, 2);
+    assert.ok(ctx.db.docs.get(`${COLLECTION}/55`).dmCtas[`renewal_2027_${variant}`].sentAt);
+    ctx.advance(15 * DAY);
+  }
 });

@@ -1,3 +1,4 @@
+const { dmPayload } = require("./dmPayload");
 const { MessageFlags } = require("discord.js");
 const intervals = require("./intervalsService");
 const {
@@ -48,10 +49,10 @@ function splitDiscordContent(content, limit = 1900) {
   return chunks;
 }
 
-function sendNoEmbeds(channel, content) {
+function sendNoEmbeds(channel, content, step) {
   const chunks = splitDiscordContent(content);
   return chunks.reduce(
-    (prev, chunk) => prev.then(() => channel.send({ content: chunk, flags: MessageFlags.SuppressEmbeds })),
+    (prev, chunk) => prev.then(() => channel.send({ ...dmPayload(chunk, step ? [step] : []).payload, flags: MessageFlags.SuppressEmbeds })),
     Promise.resolve()
   );
 }
@@ -158,12 +159,12 @@ async function sendCoachingIntroDm(user) {
     }
 
     if (!alreadyExplained) {
-      await sendNoEmbeds(dm, coachSetupPointerText());
+      await sendNoEmbeds(dm, coachSetupPointerText(), "coach_setup");
       await markHowItWorksSentSafe(user.id);
       // The pointer is their nudge. Don't send the shorter one again on the next /coach.
       await markNudgeSentSafe(user.id);
     } else if (await shouldNudgeSetup(user.id, profile)) {
-      await sendNoEmbeds(dm, coachSetupNudgeText());
+      await sendNoEmbeds(dm, coachSetupNudgeText(), "coach_setup");
       await markNudgeSentSafe(user.id);
     } else {
       await sendNoEmbeds(
@@ -172,7 +173,8 @@ async function sendCoachingIntroDm(user) {
           "Spørg om din træning, restitution, volume eller et specifikt pas. Jeg henter dine intervals.icu-data bag kulissen.\n\n" +
           "Dine rammer retter du på Mine sider → Coach. Chat-noter slår du til samme sted, hvis du vil.\n" +
           noEmbedUrl(MY_PAGES_COACH_URL) +
-          "\n\n" + EXAMPLE_QUESTIONS
+          "\n\n" + EXAMPLE_QUESTIONS,
+        "coach_settings"
       );
     }
     return { ok: true, connected: true, dmChannelId: dm.id };

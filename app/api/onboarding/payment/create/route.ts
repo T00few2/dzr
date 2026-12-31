@@ -1,3 +1,4 @@
+import { recordPayment } from '@/app/lib/dmAttribution'
 import { startSubscription } from '@/app/api/membership/subscriptionActions'
 import { reportRecurringError } from '@/packages/shared/recurringError'
 import { vippsCallbackToken } from '@/app/lib/sharedSecret'
@@ -52,6 +53,7 @@ export async function POST(req: Request) {
       isHttps ? `${siteUrl}/api/onboarding/payment/callback` : `https://webhook.site/${reference}`
     )
 
+    const createdAt = new Date().toISOString()
     await adminDb.collection('payments').doc(`checkout_${reference}`).set({
       onboardingSessionId: onboarding.sessionId,
       onboardingFlow: true,
@@ -70,7 +72,7 @@ export async function POST(req: Request) {
       coversYears,
       coveredThroughYear: Math.max(...coversYears),
       attribution: onboarding.session.utm || {},
-      createdAt: new Date().toISOString(),
+      createdAt,
       updatedAt: new Date().toISOString(),
     }, { merge: true })
 
@@ -121,6 +123,7 @@ export async function POST(req: Request) {
       updatedAt: new Date().toISOString(),
     }, { merge: true })
 
+    recordPayment(userId, true, coversYears, createdAt)
     return NextResponse.json({ reference, url }, { status: 200 })
   } catch (err: any) {
     reportRecurringError('onboarding.create', 'Onboarding payment create failed')

@@ -1,3 +1,4 @@
+const { dmPayload } = require("../services/dmPayload");
 const { getWelcomeMessage, processMessageContent } = require("../services/contentApi");
 const config = require("../config/config");
 const shared = require("../constants.json");
@@ -84,7 +85,7 @@ async function handleOnboardingPreview(interaction) {
     const content = buildMessage(keys, status, extras, await loadOnboardingTexts(require("../services/firebase").db));
 
     try {
-      await interaction.user.send({ content });
+      await interaction.user.send(dmPayload(content, keys).payload);
     } catch (error) {
       await interaction.editReply({ content: `⚠️ Kunne ikke sende DM (${error.message}). Åbn for DMs fra servermedlemmer.\n\n${publicText}` });
       return;
