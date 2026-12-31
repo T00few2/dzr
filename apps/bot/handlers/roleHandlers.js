@@ -1,3 +1,4 @@
+const { guildMembers } = require("../services/guildMembers");
 const { ChannelType, EmbedBuilder, MessageFlags } = require("discord.js");
 const roleService = require("../services/roleService");
 const approvalService = require("../services/approvalService");
@@ -856,7 +857,7 @@ async function handleMyTeam(interaction) {
           const guildRole = await interaction.guild.roles.fetch(role.roleId);
           if (guildRole) {
             // Fetch all guild members to ensure we have the complete member list
-            await interaction.guild.members.fetch();
+            await guildMembers(interaction.guild);
             
             // Now get all members with this role
             const members = guildRole.members.map(member => ({

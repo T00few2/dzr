@@ -1,3 +1,4 @@
+const { guildMembers } = require("./guildMembers");
 const shared = require("../constants.json");
 
 const MEMBER_ROLE_ID = shared.discord.roles.communityMember;
@@ -41,7 +42,7 @@ async function ensureNewMemberRole(member) {
 async function sweepGuildForNewMembers(guild) {
   try {
     // Ensure cache populated
-    await guild.members.fetch();
+    await guildMembers(guild);
     let added = 0;
     let removed = 0;
 

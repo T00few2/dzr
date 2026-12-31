@@ -19,6 +19,7 @@
  * Claiming a reminder (count + 1, lastAt, lastBotDmAt, daily counter) happens in one transaction
  * before the send, so two instances cannot both send it; a failed send costs that reminder.
  */
+const { guildMembers } = require("../guildMembers");
 const { ActionRowBuilder, ButtonBuilder, ButtonStyle } = require("discord.js");
 const shared = require("../../constants.json");
 const { DEFAULTS, loadSettings } = require("./settings");
@@ -158,8 +159,7 @@ function defaultDeps(client) {
     renewalCandidates: (year) => require("../membershipRenewal").listRenewalCandidates(db, year),
     listMembers: async () => {
       const guild = client.guilds.cache.get(shared.discord.guildId) || (await client.guilds.fetch(shared.discord.guildId));
-      const cached = guild.members.cache;
-      const members = cached.size === guild.memberCount ? cached : await guild.members.fetch();
+      const members = await guildMembers(guild);
       return [...members.values()].filter((m) => !m.user.bot).map((m) => ({ id: m.id, joinedAt: m.joinedTimestamp || 0 }));
     },
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),

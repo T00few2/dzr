@@ -1,3 +1,4 @@
+const { guildMembers } = require("./guildMembers");
 const { firestore } = require("../constants.json");
 const { localParts } = require("./announcer/pacing");
 const { reportRecurringError } = require("./recurringError");
@@ -35,7 +36,7 @@ async function maybeSaveMemberSnapshot(client, db, guildId, now = () => new Date
       throw new Error(`Configured Discord club member role ${clubMemberRoleId} was not found`);
     }
 
-    const members = await guild.members.fetch();
+    const members = await guildMembers(guild, { fresh: true });
     for (const member of members.values()) {
       for (const id of member.roles.cache.keys()) {
         if (Object.hasOwn(roleCounts, id)) roleCounts[id] += 1;
