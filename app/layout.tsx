@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   },
 };
 
-// Register before Next's client runtime so a failed startup chunk can be retried.
+// Keep the listener inline. Replacing the entire head on hydration recovery removes Chakra styles.
 const recoverFromFailedChunk = `
   (() => {
     function retry(event) {
@@ -54,11 +54,9 @@ export default async function RootLayout({
   const series = await getPublishedSeries();
   return (
     <html lang="en">
-      {/* React emits raw head HTML first, then adds its own scripts and metadata. */}
-      <head
-        suppressHydrationWarning
-        dangerouslySetInnerHTML={{ __html: `<script>${recoverFromFailedChunk}</script>` }}
-      />
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: recoverFromFailedChunk }} />
+      </head>
       <body>
         <AppShell series={series}>{children}</AppShell>
       </body>
