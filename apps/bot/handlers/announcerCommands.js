@@ -2,7 +2,7 @@ const { dmPayload } = require("../services/dmPayload");
 const shared = require("../constants.json");
 const { runDaily, setPaused, readState } = require("../services/announcer");
 const { loadSettings } = require("../services/announcer/settings");
-const { funnel } = require("../services/announcer/dmStats");
+const { funnel, ctaStats } = require("../services/announcer/dmStats");
 const { reminderText } = require("../services/announcer/dmReminders");
 const { listOpenDrafts } = require("../services/announcer/drafts");
 const { toMs } = require("../services/announcer/pacing");
@@ -70,10 +70,12 @@ async function handleAnnouncerStats(interaction) {
     const { db } = require("../services/firebase");
     const settings = await loadSettings(db);
     const snap = await db.collection(shared.firestore.onboardingDms).get();
-    const rows = funnel(snap.docs.map((doc) => doc.data()), new Date(), settings.signals.dmUnseen.silentDays);
+    const docs = snap.docs.map((doc) => doc.data());
+    const rows = funnel(docs, new Date(), settings.signals.dmUnseen.silentDays);
     const state = await readState(db);
     const open = await listOpenDrafts(db);
 
+    const tracked = Object.entries(ctaStats(docs)).sort(([a], [b]) => a.localeCompare(b, "da", { numeric: true }));
     const table = Object.entries(rows)
       .sort((a, b) => b[1].sent - a[1].sent)
       .map(([step, row]) => `**${STEP_LABELS[step] || step}**: sendt ${row.sent} · lukkede DMs ${row.failed} · reageret ${row.engaged} · gennemført ${row.converted} · tavse ${row.silent}`);
@@ -88,6 +90,20 @@ async function handleAnnouncerStats(interaction) {
         ...(recent.length ? recent : ["Ingen bot-opslag endnu."]),
       ].join("\n").slice(0, 1900),
     });
+    if (tracked.length) {
+      const lines = tracked.map(([key, r]) => {
+        const checkout = /^(renewal|join)_/.test(key) ? r.checkout : "–";
+        return `• ${key}: ${r.sent} / ${r.visited} / ${checkout} / ${r.completed} (${r.immediate}) · ${Math.round(100 * r.completed / r.sent)}%`;
+      });
+      await interaction.followUp({
+        flags: require("discord.js").MessageFlags.Ephemeral,
+        content: [
+          "**Sporbare DM’er** · sendt / besøg med login / checkout / betalt eller tilknyttet (heraf registreret inden 30 min.)",
+          "Andel af sendte · seneste unikke besøg højst 7 dage før checkout eller tilknytning.",
+          ...lines,
+        ].join("\n").slice(0, 1900),
+      });
+    }
   } catch (error) {
     console.error("❌ announcer_stats Error:", error);
     await interaction.editReply({ content: "⚠️ Stats failed: " + error.message });
