@@ -733,7 +733,8 @@ test('admin reports separate payment dates, subscription coverage and active agr
     assert.deepEqual([present.subscriptions, future.subscriptions], counts);
     assert.equal(present.subscriptionTotalDkk, current === recurring ? 100 : 0);
     assert.equal(future.count, Number(!!next));
-    assert.equal(future.payments, Number(next === expected));
+    assert.equal(future.subscriptionPayments, Number(next === expected));
+    assert.deepEqual([future.payments, future.totalAmountDkk, future.avgPaymentDkk], [0, 0, null]);
     assert.equal(future.subscriptionTotalDkk, next === expected ? 100 : 0);
     assert.equal(future.avgSubscriptionDkk, next === expected ? 100 : null);
   }
@@ -775,7 +776,8 @@ test('prepaid subscribers affect membership counts but only new charges affect a
   for (const { totals } of [projected, paid]) {
     const row = totals.find(total => total.year === 2027);
     assert.deepEqual([row.subscriptions, row.subscriptionPayments, row.subscriptionTotalDkk, row.avgSubscriptionDkk], [100, 50, 7000, 140]);
-    assert.deepEqual([row.count, row.payments, row.totalAmountDkk, row.avgPaymentDkk], [100, 50, 7000, 140]);
+    assert.deepEqual([row.count, row.payments, row.totalAmountDkk, row.avgPaymentDkk],
+      totals === projected.totals ? [100, 0, 0, null] : [100, 50, 7000, 140]);
   }
 });
 
