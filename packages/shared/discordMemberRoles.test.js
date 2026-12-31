@@ -49,11 +49,7 @@ test('honours fractional Discord JSON retry_after when the header is absent', as
   ]);
   assert.deepEqual(await read('1'), ['member']);
   assert.deepEqual(calls, [100, 1350]);
-  assert.deepEqual(events.map(e => e.level), ['warning', 'info']);
-  assert.equal(events[1].tags.outcome, 'answered');
-  assert.equal(events[0].tags.lookup, 'login');
-  assert.equal(events[0].extra.retryAfterMs, 1250);
-  assert.doesNotMatch(JSON.stringify(events), /private-body|Bot test/);
+  assert.deepEqual(events, []);
 });
 
 test('exhausting a bucket prevents a second request before reset', async () => {
@@ -90,4 +86,43 @@ test('malformed Discord responses report an error without the body', async () =>
   const { fetchMemberRolesViaBot: read, events } = setup([new Response('private')]);
   assert.equal(await read('1'), null);
   assert.deepEqual(events, [{ message: 'Discord member lookup failed', level: 'error', extra: { kind: 'invalid-json' } }]);
+});
+
+test('expired admin grants require a fresh confirmation and recover after cooldown', async () => {
+  const grant = () => Response.json({ roles: ['admin'] });
+  const { isAdminNow, advance, events } = setup([grant(), limited(0.1), limited(10), grant()]);
+  const token = { isAdmin: true, discordId: '1' };
+  assert.equal(await isAdminNow(token), true);
+  advance(301000);
+  assert.equal(await isAdminNow(token), false);
+  assert.equal(events.length, 1);
+  assert.equal(events[0].extra.attempt, 2);
+  advance(10001);
+  assert.equal(await isAdminNow(token), true);
+});
+
+test('a burst of distinct lookups is bounded and frees capacity on completion', async () => {
+  const { fetchMemberRolesViaBot: read, calls } = setup(Array.from({ length: 5 }, () => Response.json({ roles: [] })));
+  const burst = await Promise.all(['1', '2', '3', '4', '5'].map(id => read(id)));
+  assert.equal(calls.length, 4);
+  assert.equal(burst[4], null);
+  assert.deepEqual(await read('5'), []);
+});
+
+test('a concurrent 429 extending the cooldown warns for the abandoned admin retry', async () => {
+  const { isAdminNow, fetchMemberRolesViaBot, advance, events, calls } = setup([
+    limited(0.25), limited(10), Response.json({ roles: ['admin'] }),
+  ]);
+  const token = { isAdmin: true, discordId: '1' };
+  const results = await Promise.all([isAdminNow(token), fetchMemberRolesViaBot('2')]);
+  assert.deepEqual(results, [false, null]);
+  assert.equal(events.length, 2);
+  const warning = events.find(event => event.tags.lookup === 'admin');
+  assert.equal(warning.level, 'warning');
+  assert.equal(warning.extra.action, 'defer');
+  assert.equal(warning.extra.attempt, 1);
+  assert.equal(await isAdminNow(token), false);
+  assert.equal(calls.length, 2);
+  advance(10000);
+  assert.equal(await isAdminNow(token), true);
 });
