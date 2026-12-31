@@ -1,3 +1,4 @@
+import { recordPayment } from '@/app/lib/dmAttribution'
 import { reportRecurringError } from '@/packages/shared/recurringError'
 import { vippsCallbackToken } from '@/app/lib/sharedSecret'
 import { NextResponse } from 'next/server'
@@ -51,6 +52,7 @@ export async function POST(req: Request) {
       : `https://webhook.site/${reference}`) // Webhook.site for dev testing
 
     // Store a "created" payment record immediately
+    const createdAt = new Date().toISOString()
     await adminDb.collection('payments').doc(`checkout_${reference}`).set({
       userId: String(userId),
       userEmail: String(userEmail || ''),
@@ -65,7 +67,7 @@ export async function POST(req: Request) {
       status: 'created',
       coversYears,
       coveredThroughYear: Math.max(...coversYears),
-      createdAt: new Date().toISOString(),
+      createdAt,
       updatedAt: new Date().toISOString(),
     }, { merge: true })
 
@@ -125,6 +127,7 @@ export async function POST(req: Request) {
       updatedAt: new Date().toISOString(),
     }, { merge: true })
 
+    recordPayment(userId, false, coversYears, createdAt)
     return NextResponse.json({ url: checkoutUrlWithToken, reference }, { status: 200 })
   } catch (err: any) {
     reportRecurringError('renewal.create', 'Membership payment create failed')

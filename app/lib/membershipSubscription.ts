@@ -1,3 +1,4 @@
+import { recordPayment } from '@/app/lib/dmAttribution'
 import type { Transaction } from 'firebase-admin/firestore'
 import { readMembershipCoverage } from '@/app/api/membership/coverage'
 import { syncPaidMembership } from '@/app/api/membership/syncPaidMembership'
@@ -174,6 +175,9 @@ async function grantCharge(sub: SubscriptionDoc, charge: VippsCharge, years: num
     updatedAt: paidAt,
   }, { merge: true })
 
+  if (charge.id === sub.initialChargeId) {
+    recordPayment(sub.userId, !!sub.onboarding, years, sub.createdAt, paidAt)
+  }
   const roleSync = await syncPaidMembership(sub.userId, sub.fullName, 'membership-subscription')
   await adminDb.collection('payments').doc(paymentId).set({ roleSync }, { merge: true })
 }
@@ -456,6 +460,7 @@ export async function createSubscription(input: {
     throw error
   })
   if (!result) throw new Error('Missing MobilePay approval URL')
+  if ('url' in result) recordPayment(input.userId, !!input.onboarding, input.initialYears, doc.createdAt)
   return result
 }
 

@@ -241,7 +241,7 @@ function loadOnboardingModules(f) {
     getOnboardingSessionFromRequest: async () => ({ sessionId, session: f.state.docs.get(`onboarding_sessions/${sessionId}`) }),
   };
   const dependencies = {
-    '@/app/lib/dmAttribution': { recordLink() {} },
+    '@/app/lib/dmAttribution': { recordPayment() {}, recordLink() {} },
     '@/app/utils/firebaseAdminConfig': { adminDb: f.db },
     '@/app/utils/discordRoleSync': f.website,
     '@/app/api/onboarding/_lib/session': session,
@@ -377,6 +377,7 @@ function loadRenewalCallback(f, payment, reference = 'renewal-test') {
   const calls = { captures: [], failures: [] };
   const reporting = { reportRecurringError: (...args) => calls.failures.push(args) };
   const { POST } = loadCommonJs(compileWebsite('api/membership/vipps-checkout/callback/route.ts'), {
+    '@/app/lib/dmAttribution': { recordPayment() {}, recordLink() {} },
     '@/packages/shared/recurringError': reporting,
     'next/server': { NextResponse: Response },
     '@/app/utils/firebaseAdminConfig': { adminDb: f.db },

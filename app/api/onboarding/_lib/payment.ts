@@ -1,3 +1,4 @@
+import { recordPayment } from '@/app/lib/dmAttribution'
 import { syncPaidMembership } from '@/app/api/membership/syncPaidMembership'
 import { reportRecurringError } from '@/packages/shared/recurringError'
 import { adminDb } from '@/app/utils/firebaseAdminConfig'
@@ -84,6 +85,7 @@ export async function processOnboardingPayment(reference: string, expectedSessio
     updatedAt: paidAt,
   }, { merge: true })
 
+  recordPayment(userId, !!local?.onboardingSessionId, local?.coversYears, local?.createdAt, local?.paidAt || paidAt)
   const roleSync = userId ? await syncPaidMembership(userId, fullName, 'onboarding-payment') : undefined
   return completeOnboardingPayment({
     onboardingSessionId, reference: cleanReference, paymentId: `checkout_${cleanReference}`, userId, paidAt, roleSync,
