@@ -1,3 +1,4 @@
+const { guildMembers } = require("./guildMembers");
 const { db, getUserZwiftId } = require('./firebase');
 const { DEFAULT_VERIFICATION_CRITERIA, evaluateVerificationCriteria } = require('./verificationCriteria');
 const { communityMember } = require('../constants.json').discord.roles;
@@ -163,7 +164,7 @@ class VerificationService {
       };
 
       // Fetch all guild members
-      const members = await guild.members.fetch();
+      const members = await guildMembers(guild);
       
       for (const member of members.values()) {
         if (member.user.bot) continue; // Skip bots

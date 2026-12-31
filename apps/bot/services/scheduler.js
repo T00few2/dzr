@@ -1,3 +1,4 @@
+const { guildMembers } = require("./guildMembers");
 const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require("discord.js");
 const { getDueScheduledMessages, markScheduledMessageSent, processMessageContent, refreshClubRoster, refreshZwiftPowerRoster, fixDueFiftyResults, applyDueWeeklySeries, syncMembershipSubscriptions } = require("./contentApi");
 const { formatSubscriptionReport } = require("./membershipSubscriptionReport");
@@ -453,7 +454,7 @@ async function updateKmsStatus(client, { scheduled = false } = {}) {
     if (!channel || !channel.guild) return;
 
     // Ensure member cache is populated for accurate role counts
-    await channel.guild.members.fetch();
+    await guildMembers(channel.guild);
 
     // Count members with the KMS role from the latest member cache
     const signupCount = channel.guild.members.cache.filter(m => m.roles.cache.has(roleId)).size;

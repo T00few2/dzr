@@ -2,6 +2,7 @@
  * Live data the signals read: guild members, linked Zwift IDs, the Companion roster, DZR's Zwift
  * events, the commit log, the knowledge base and the DM records.
  */
+const { guildMembers } = require("../guildMembers");
 const shared = require("../../constants.json");
 const { computeMemberCounts } = require("./signals");
 const { fetchCommitLog } = require("./github");
@@ -37,7 +38,7 @@ function defaultSources(client, settings) {
   return {
     async memberCounts() {
       const guild = await getGuild(client);
-      const members = await guild.members.fetch();
+      const members = await guildMembers(guild);
       const linked = new Map((await firebase.getAllLinkedUsers()).map((user) => [String(user.discordId), user.zwiftId]));
       const companionIds = await listCompanionIds(db);
       const rows = [...members.values()].map((member) => ({ id: member.id, bot: member.user?.bot, roleIds: [...member.roles.cache.keys()] }));

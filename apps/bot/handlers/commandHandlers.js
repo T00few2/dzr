@@ -1,3 +1,4 @@
+const { guildMembers } = require("../services/guildMembers");
 const { fetchRiderByZwiftId } = require("../services/riderLookup");
 const axios = require("axios");
 const { AttachmentBuilder, ActionRowBuilder, StringSelectMenuBuilder, escapeMarkdown } = require("discord.js");
@@ -487,7 +488,7 @@ async function handleNewMembers(interaction) {
     const role = interaction.options.getRole("role");
 
     // Ensure we have member cache
-    await interaction.guild.members.fetch();
+    await guildMembers(interaction.guild);
 
     const now = Date.now();
     const threshold = now - withinDays * 24 * 60 * 60 * 1000;
