@@ -18,8 +18,7 @@ const recoverFromFailedChunk = `
   (() => {
     function retry(event) {
       let filename;
-      if (event instanceof ErrorEvent && event.error?.name === 'SyntaxError'
-          && event.message.endsWith('Unexpected end of input')) {
+      if (event instanceof ErrorEvent && event.error?.name === 'SyntaxError') {
         filename = event.filename;
       } else if (event.target instanceof HTMLScriptElement) {
         filename = event.target.src;
@@ -55,9 +54,11 @@ export default async function RootLayout({
   const series = await getPublishedSeries();
   return (
     <html lang="en">
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: recoverFromFailedChunk }} />
-      </head>
+      {/* React emits raw head HTML first, then adds its own scripts and metadata. */}
+      <head
+        suppressHydrationWarning
+        dangerouslySetInnerHTML={{ __html: `<script>${recoverFromFailedChunk}</script>` }}
+      />
       <body>
         <AppShell series={series}>{children}</AppShell>
       </body>
