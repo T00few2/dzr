@@ -1,3 +1,4 @@
+import { recoverHome } from './app/lib/homeRecovery'
 import { withSessionRetry } from "./packages/shared/sessionFetch"
 import { sentryFetchOptions, recordFetchFailure, fetchFailureTags, prepareNextAuthFetchEvent } from "./packages/shared/fetchFailure"
 import { isObscuraRejection, prepareSentryEvent } from './packages/shared/sentryEvent'
@@ -44,3 +45,5 @@ client?.on('beforeOutgoingRequestBreadcrumb', (crumb, hint) => {
 window.fetch = withSessionRetry(window.fetch.bind(window), attributes => {
   Sentry.metrics.count('auth.session.response_failure', 1, { attributes })
 })
+
+window.addEventListener('error', recoverHome)
