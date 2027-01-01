@@ -155,6 +155,14 @@ client.on("messageReactionRemove", async (reaction, user) => {
   }
 });
 
+function reportButtonError(context, error) {
+  if (error.code === 10062) {
+    console.warn("Discord interaction expired before acknowledgement", context);
+    return;
+  }
+  console.error(context, error);
+}
+
 // Handle all interactions
 client.on("interactionCreate", async (interaction) => {
   if (isStreamingInteraction(interaction)) {
@@ -164,22 +172,22 @@ client.on("interactionCreate", async (interaction) => {
   }
   // Handle Zwift ID confirmation buttons
   if (interaction.isButton() && (interaction.customId.startsWith("confirm_zwiftid_") || interaction.customId.startsWith("cancel_zwiftid_"))) {
-    handleZwiftIdConfirmation(interaction);
+    handleZwiftIdConfirmation(interaction).catch(error => reportButtonError("Zwift ID confirmation failed", error));
     return;
   }
   // Knowledge gap drafts in the moderators channel
   if (isGapDraftInteraction(interaction)) {
-    handleGapDraftInteraction(interaction).catch((error) => console.error("Gap draft interaction failed:", error));
+    handleGapDraftInteraction(interaction).catch((error) => reportButtonError("Gap draft interaction failed:", error));
     return;
   }
   // Announcement drafts in the moderators channel
   if (isAnnouncerInteraction(interaction)) {
-    handleAnnouncerInteraction(interaction).catch((error) => console.error("Announcer interaction failed:", error));
+    handleAnnouncerInteraction(interaction).catch((error) => reportButtonError("Announcer interaction failed:", error));
     return;
   }
   // 👍 / 🔕 on DM reminders
   if (isReminderInteraction(interaction)) {
-    handleReminderInteraction(interaction).catch((error) => console.error("DM reminder interaction failed:", error));
+    handleReminderInteraction(interaction).catch((error) => reportButtonError("DM reminder interaction failed:", error));
     return;
   }
 

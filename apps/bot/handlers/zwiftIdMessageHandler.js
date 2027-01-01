@@ -182,8 +182,8 @@ async function handleZwiftIdConfirmation(interaction) {
       return;
     }
 
+    await interaction.deferUpdate();
     try {
-      await interaction.deferUpdate();
 
       // Link the Zwift ID
       await linkUserZwiftId(userId, interaction.user.username, zwiftId);
@@ -234,8 +234,8 @@ async function handleZwiftIdConfirmation(interaction) {
       return;
     }
 
+    await interaction.deferUpdate();
     try {
-      await interaction.deferUpdate();
       await interaction.editReply({
         embeds: [resultEmbed("❌ Annulleret", "Zwift ID blev ikke linket.", 0x808080, "Send et nyt ID for at prøve igen")],
         components: []

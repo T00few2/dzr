@@ -323,3 +323,17 @@ test("browser onboarding keeps the OBS key until a member explicitly replaces it
   await h.handle(interaction(replacement));
   assert.equal(await service.getRegistration(userId), null);
 });
+
+test("expired removal clicks skip role lookup, removal and fallback replies", async t => {
+  const getClubRoleId = t.mock.fn();
+  const remove = t.mock.fn();
+  const h = createStreamingHandlers({ service: { remove }, guildId, getClubRoleId });
+  const i = interaction({
+    customId: `streaming:remove:${userId}`, isButton: () => true,
+    async deferReply() { throw Object.assign(new Error("Expired"), { code: 10062 }); },
+  });
+  await h.handle(i);
+  assert.equal(getClubRoleId.mock.callCount(), 0);
+  assert.equal(remove.mock.callCount(), 0);
+  assert.deepEqual(i.calls, []);
+});

@@ -244,28 +244,30 @@ async function handleGapDraftInteraction(interaction, deps = defaultDeps()) {
   }
 
   if (action === "publish" || action === "modal") {
+    await interaction.deferUpdate();
     const edited = action === "modal"
       ? { title: interaction.fields.getTextInputValue("title"), content: interaction.fields.getTextInputValue("content") }
       : {};
     const result = await publishDraft(draftId, { ...edited, by }, deps);
     if (!result.ok) {
-      await interaction.reply({ content: `Forslaget er ${ALREADY[result.state] || "afgjort"}.`, flags: MessageFlags.Ephemeral });
+      await interaction.followUp({ content: `Forslaget er ${ALREADY[result.state] || "afgjort"}.`, flags: MessageFlags.Ephemeral });
       return;
     }
     const embed = decidedEmbed(interaction.message, `✅ Publiceret af ${by} som "${result.key}"`)
       .setTitle(`📚 ${result.title}`)
       .setDescription(result.content.slice(0, 4000));
-    await interaction.update({ embeds: [embed], components: [] });
+    await interaction.editReply({ embeds: [embed], components: [] });
     return;
   }
 
   if (action === "reject") {
+    await interaction.deferUpdate();
     const result = await rejectDraft(draftId, { by }, deps);
     if (!result.ok) {
-      await interaction.reply({ content: `Forslaget er ${ALREADY[result.state] || "afgjort"}.`, flags: MessageFlags.Ephemeral });
+      await interaction.followUp({ content: `Forslaget er ${ALREADY[result.state] || "afgjort"}.`, flags: MessageFlags.Ephemeral });
       return;
     }
-    await interaction.update({ embeds: [decidedEmbed(interaction.message, `❌ Lukket af ${by}`)], components: [] });
+    await interaction.editReply({ embeds: [decidedEmbed(interaction.message, `❌ Lukket af ${by}`)], components: [] });
   }
 }
 
