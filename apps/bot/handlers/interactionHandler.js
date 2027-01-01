@@ -73,6 +73,7 @@ const {
   showQuizLeaderboard,
 } = require("../services/quizService");
 const { handlePollWatch, handlePollUnwatch } = require("./pollCommands");
+const { handledAcknowledgementFailure } = require("../services/interactionFailure");
 const crypto = require("crypto");
 
 const HANDLER_ID = crypto.randomUUID().slice(0, 8);
@@ -215,6 +216,7 @@ async function handleSelectMenus(interaction) {
 }
 
 async function handleInteractions(interaction) {
+  const receivedAt = Date.now();
   try {
     console.log(`🔍 [${HANDLER_ID}] Handling interaction: ${interaction.type} - ${interaction.isCommand() ? interaction.commandName : 'N/A'} (ID: ${interaction.id})`);
 
@@ -238,9 +240,8 @@ async function handleInteractions(interaction) {
     // KMS signup/withdraw toggle button
     if (interaction.isButton() && interaction.customId.startsWith("kms_toggle_role_")) {
       const failureMessage = "❌ Kunne ikke opdatere din tilmelding. Tjek bot-rollerettigheder.";
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
       try {
-        await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-
         const roleId = interaction.customId.replace("kms_toggle_role_", "");
         const member = await interaction.guild.members.fetch(interaction.user.id);
 
@@ -293,9 +294,8 @@ async function handleInteractions(interaction) {
         const panelId = parts[2];
         const roleId = parts[3];
 
+        await interaction.deferReply({ flags: MessageFlags.Ephemeral });
         try {
-          await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-
           // Get panel configuration
           const panelConfig = await roleService.getPanelConfig(interaction.guild.id, panelId);
           if (!panelConfig) {
@@ -396,9 +396,8 @@ async function handleInteractions(interaction) {
       } else if (parts.length === 3) {
         // Legacy format: role_toggle_roleId (for backward compatibility)
         const roleId = parts[2];
+        await interaction.deferReply({ flags: MessageFlags.Ephemeral });
         try {
-          await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-
           const result = await roleService.toggleUserRole(
             interaction.guild,
             interaction.user.id,
@@ -426,9 +425,8 @@ async function handleInteractions(interaction) {
         const panelId = parts[2];
         const roleId = parts[3];
 
+        await interaction.deferReply({ flags: MessageFlags.Ephemeral });
         try {
-          await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-
           if (interaction.customId.startsWith("cancel_leave_")) {
             await interaction.editReply("❌ Leave operation cancelled. You remain on the team.");
             return;
@@ -467,9 +465,8 @@ async function handleInteractions(interaction) {
         const panelId = parts[2];
         const roleId = parts[3];
 
+        await interaction.deferReply({ flags: MessageFlags.Ephemeral });
         try {
-          await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-
           if (interaction.customId.startsWith("cancel_join_")) {
             await interaction.editReply("❌ Join operation cancelled.");
             return;
@@ -524,12 +521,7 @@ async function handleInteractions(interaction) {
     // Handle slash commands
     if (!interaction.isCommand() || interaction.replied || interaction.deferred) return;
 
-    try {
-      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-    } catch (error) {
-      if (error.code === 40060) return; // Already acknowledged
-      throw error;
-    }
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
     const commandName = interaction.commandName;
 
@@ -605,13 +597,10 @@ async function handleInteractions(interaction) {
     }
 
   } catch (error) {
+    if (handledAcknowledgementFailure(error, interaction, receivedAt)) return;
     console.error(`❌ [${HANDLER_ID}] Unexpected Error:`, error);
 
-    // Don't try to respond to autocomplete interactions or expired interactions
-    if (interaction.isAutocomplete() || error.code === 10062) {
-      console.log(`⚠️ [${HANDLER_ID}] Skipping error response for autocomplete or expired interaction`);
-      return;
-    }
+    if (interaction.isAutocomplete()) return;
 
     try {
       const content = "⚠️ An unexpected error occurred!";

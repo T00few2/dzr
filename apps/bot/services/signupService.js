@@ -375,6 +375,7 @@ async function handleReactionRemove(reaction, user) {
 
 // Handler for new button interactions
 async function handleSignupButton(interaction) {
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   try {
     const parts = interaction.customId.split("_");
     // customId format: signup_<boardId>_<value>
@@ -392,12 +393,12 @@ async function handleSignupButton(interaction) {
 
     const board = await getBoardByDocId(boardId);
     if (!board) {
-      return interaction.reply({ content: "❌ Board not found or expired.", flags: MessageFlags.Ephemeral });
+      return interaction.editReply({ content: "❌ Board not found or expired." });
     }
 
     const config = await getSignupConfig(board.configId);
     if (!config) {
-      return interaction.reply({ content: "❌ Configuration for this board is missing.", flags: MessageFlags.Ephemeral });
+      return interaction.editReply({ content: "❌ Configuration for this board is missing." });
     }
 
     // Check roles
@@ -407,9 +408,8 @@ async function handleSignupButton(interaction) {
     if (config.requiredRole && !member.roles.cache.has(config.requiredRole)) {
       const role = interaction.guild.roles.cache.get(config.requiredRole);
       const roleName = role ? role.name : "a required role";
-      return interaction.reply({
+      return interaction.editReply({
         content: `❌ You need the **${roleName}** role to sign up for this board.`,
-        flags: MessageFlags.Ephemeral
       });
     }
 
@@ -418,9 +418,8 @@ async function handleSignupButton(interaction) {
     if (option && option.roleId && !member.roles.cache.has(option.roleId)) {
       const role = interaction.guild.roles.cache.get(option.roleId);
       const roleName = role ? role.name : "required role";
-      return interaction.reply({
+      return interaction.editReply({
         content: `❌ You need the **${roleName}** role to select **${option.label}**.`,
-        flags: MessageFlags.Ephemeral
       });
     }
 
@@ -435,9 +434,6 @@ async function handleSignupButton(interaction) {
     if (isSignedUp) {
       // Remove
       board.signups[value] = currentList.filter(id => id !== userId);
-      await saveBoard(board);
-      await updateMessageEmbed(interaction.message, boardId);
-      return interaction.reply({ content: `✅ Removed from **${option ? option.label : value}**.`, flags: MessageFlags.Ephemeral });
     } else {
       // Add
       // Check multiple choice constraint
@@ -450,17 +446,25 @@ async function handleSignupButton(interaction) {
 
       board.signups[value] = board.signups[value] || [];
       board.signups[value].push(userId);
-
-      await saveBoard(board);
-      await updateMessageEmbed(interaction.message, boardId);
-      return interaction.reply({ content: `✅ Signed up for **${option ? option.label : value}**!`, flags: MessageFlags.Ephemeral });
     }
 
+    await saveBoard(board);
+    const label = option ? option.label : value;
+    let content = isSignedUp ? `✅ Removed from **${label}**.` : `✅ Signed up for **${label}**!`;
+    try {
+      await updateMessageEmbed(interaction.message, boardId);
+    } catch (error) {
+      console.error("Could not refresh signup board after saving:", error);
+      content += " The board could not be refreshed.";
+    }
+
+    // A failed confirmation must not turn a committed toggle into a retry prompt.
+    return interaction.editReply({ content }).catch(error => {
+      console.error("Could not confirm saved signup:", error);
+    });
   } catch (error) {
     console.error("Error handling signup button:", error);
-    if (!interaction.replied) {
-      interaction.reply({ content: "⚠️ Error processing signup.", flags: MessageFlags.Ephemeral });
-    }
+    return interaction.editReply({ content: "⚠️ Error processing signup." });
   }
 }
 

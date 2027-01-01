@@ -260,6 +260,7 @@ async function gracefulShutdown() {
   const drained = drainInteractions();
   stopReleaseChecks?.();
   streaming.stop();
+  require("./services/interactionFailure").markInteractionShutdown();
   console.log('🔄 Graceful shutdown initiated...');
   forceSaveStats();
   const statsGrace = new Promise((resolve) => setTimeout(resolve, SHUTDOWN_STATS_MS));
