@@ -1,13 +1,14 @@
+import { listGuildRoles } from '@/app/api/admin/_lib/discord'
 import { demographics, matchingAccount, readById, readDemographics, READ_BATCH_SIZE, type StoredDemographics } from '@/app/api/admin/_lib/memberDemographics'
 import { membershipHistory } from '@/app/api/admin/_lib/membershipHistory'
 import * as Sentry from '@sentry/nextjs'
 import { FieldPath } from 'firebase-admin/firestore'
 import { NextResponse } from 'next/server'
 import { requireAdmin } from '@/app/api/admin/_lib/auth'
-import { buildDifReport, getDifEligibility, mergeMemberDemographics, normalizeAgeBand, normalizeGender } from '@/app/lib/difReport'
+import { buildDifReport, getDifEligibility, findItRoleId, peakRoleCount, mergeMemberDemographics, normalizeAgeBand, normalizeGender } from '@/app/lib/difReport'
 import { parseZwiftId } from '@/app/lib/zwiftId'
 import type { DifRefreshResult, DifReport } from '@/app/lib/difReportRefresh'
-import { COLLECTIONS } from '@/app/lib/sharedConstants'
+import { COLLECTIONS, HOLDKAPTAJN_ROLE_ID } from '@/app/lib/sharedConstants'
 import { admin, adminDb } from '@/app/utils/firebaseAdminConfig'
 import { fetchRiderDemographics } from '@/app/utils/fetchZPdata'
 
@@ -147,16 +148,27 @@ async function handleReport(req: Request, refresh: boolean) {
     }
 
     step = 'Firestore demographic read-back'
-    const [profiles, stored, state] = await Promise.all([
+    const itRoleId = findItRoleId(await listGuildRoles().catch(() => []))
+    const itField = itRoleId ? new FieldPath('roleCounts', itRoleId) : null
+    const captainField = new FieldPath('roleCounts', HOLDKAPTAJN_ROLE_ID)
+    const [profiles, stored, state, snapshots] = await Promise.all([
       userProfiles(ids),
       readDemographics(ids),
       refreshState.get(),
+      adminDb.collection(COLLECTIONS.serverMemberCounts)
+        .where(FieldPath.documentId(), '>=', `${year}-01-01`)
+        .where(FieldPath.documentId(), '<=', `${year}-12-31`)
+        .select(captainField, ...(itField ? [itField] : []))
+        .get(),
     ])
     const accounts = ids.map(id => matchingAccount(stored.get(id), parseZwiftId(profiles.get(id)?.zwiftId)))
     const lastSuccessfulRefresh = state.data()?.[year]?.toDate().toISOString() ?? null
     step = 'DIF classification'
     report = {
       year,
+      itRoleResolved: Boolean(itField),
+      peakItCount: itField ? peakRoleCount(snapshots.docs.map(doc => doc.get(itField))) : null,
+      peakCaptainCount: peakRoleCount(snapshots.docs.map(doc => doc.get(captainField))),
       reportingYears: [...new Set([year, ...reportingYears])].sort((a, b) => b - a),
       lastSuccessfulRefresh,
       missingRiderIds: state.data()?.missingRiderIds?.[year] ?? [],

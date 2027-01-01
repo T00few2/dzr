@@ -90,6 +90,21 @@ export default function DifMembershipReporting({ currentYear, report, onReport }
       {report && <>
         <Text fontSize="sm">Last successful refresh {report.lastSuccessfulRefresh
           ? new Date(report.lastSuccessfulRefresh).toLocaleString() : 'Never'}</Text>
+        <Box my={3}>
+          <Text fontWeight="bold">Volunteers with regular duties (estimate) · {report.peakCaptainCount ?? 'No data'}</Text>
+          <Text fontSize="sm">
+            Based on the highest daily count of team captains on Discord in {report.year}.
+            Role history does not identify individual members, so admins are only counted if they were also team captains.
+          </Text>
+        </Box>
+        <Box my={3}>
+          <Text fontWeight="bold">Volunteers without regular duties (estimate) · {report.peakItCount ?? 'No data'}</Text>
+          <Text fontSize="sm">
+            {report.itRoleResolved
+              ? `Based on the highest daily count of members with the IT role on Discord in ${report.year}.`
+              : 'Could not identify a unique IT role on Discord.'}
+          </Text>
+        </Box>
         <Box overflowX="auto" my={3}>
           <Table size="sm" aria-label={`DIF membership report for ${year}`} sx={{ th: { color: 'gray.200' } }}>
             <Thead><Tr>

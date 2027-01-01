@@ -3,6 +3,9 @@ import type { buildDifReport } from './difReport'
 export type DifReport = ReturnType<typeof buildDifReport> & {
   missingRiderIds: string[]
   year: number
+  itRoleResolved: boolean
+  peakItCount: number | null
+  peakCaptainCount: number | null
   reportingYears: number[]
   lastSuccessfulRefresh: string | null
 }

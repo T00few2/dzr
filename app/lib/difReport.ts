@@ -453,3 +453,18 @@ export function buildDifReport(
   }
   return { rows, total, quality, proportional: { ...proportional, unallocated: eligible - total.total } }
 }
+
+export function peakRoleCount(counts: unknown[]): number | null {
+  let peak: number | null = null
+  for (const count of counts) {
+    if (typeof count === 'number' && Number.isSafeInteger(count) && count >= 0) {
+      peak = Math.max(peak ?? 0, count)
+    }
+  }
+  return peak
+}
+
+export function findItRoleId(roles: { name: string; id: string }[]): string | null {
+  const matches = roles.filter(role => role.name.trim().toLowerCase() === 'it')
+  return matches.length === 1 ? matches[0].id : null
+}
