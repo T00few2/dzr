@@ -1,18 +1,14 @@
+import { track } from '@vercel/analytics/server'
 import { after } from 'next/server'
 import type { DocumentReference } from 'firebase-admin/firestore'
 
 type Flow = 'signup' | 'renewal'
 type Payment = { flow: Flow; payment_type: 'one_time' | 'subscription' }
-type EventName = 'web_checkout_started' | 'web_membership_paid' | 'web_zwift_linked' | 'web_intervals_connected'
-
-declare global {
-  var trackMembershipEvent: ((name: EventName, data?: Payment) => Promise<void>) | undefined
-}
+type EventName = 'web_checkout_started' | 'web_membership_paid' | 'web_zwift_linked'
 
 // Keep telemetry outside the response and all membership transactions.
 export function membershipEvent(name: EventName, data?: Payment, payment?: DocumentReference) {
-  const track = globalThis.trackMembershipEvent
-  if (!track) return
+  if (!process.env.VERCEL_URL) return
   try {
     after(async () => {
       try {
@@ -26,7 +22,7 @@ export function membershipEvent(name: EventName, data?: Payment, payment?: Docum
           })
           if (!claimed) return
         }
-        await track(name, data)
+        await track(name, data, { headers: {} })
       } catch {
         // Best effort. Losing an event must not retry a charge or role update.
       }

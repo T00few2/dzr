@@ -1,4 +1,3 @@
-import { membershipEvent } from '@/app/lib/membershipAnalytics'
 import { dmCta } from '@/packages/shared/dmCta'
 import { siteOrigin } from '@/packages/shared/constants.json'
 import { NextResponse } from 'next/server'
@@ -87,8 +86,6 @@ export async function GET(req: Request) {
     }
     await adminDb.collection(INTERVALS_CONNECTIONS_COLLECTION).doc(discordId).set(doc)
 
-    membershipEvent('web_intervals_connected')
-
     // First connection gets a short pointer at the setup page — this is the moment they are
     // paying attention. The long how-it-works text stays available when they ask for it.
     // A reconnect only needs the confirmation and the intervals.icu checklist.
@@ -122,7 +119,7 @@ export async function GET(req: Request) {
       console.warn('intervals callback: could not DM user', discordId, dmErr)
     }
 
-    return NextResponse.redirect(new URL('/intervals/connected', req.url))
+    return NextResponse.redirect(new URL('/intervals/connected#oauth-success', req.url))
   } catch (err: any) {
     console.error('intervals callback error:', err)
     return errorRedirect(req, 'callback_failed')

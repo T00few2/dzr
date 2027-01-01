@@ -14,7 +14,8 @@ function fixture(status = 'succeeded') {
   const ref = { firestore: { runTransaction: run => run(tx) } };
   const analytics = loadCommonJs(compile('lib/membershipAnalytics'), {
     'next/server': { after: job => jobs.push(job) },
-  }, { globalThis: { trackMembershipEvent: (...args) => events.push(args) } });
+    '@vercel/analytics/server': { track: (name, data) => events.push([name, data]) },
+  }, { process: { env: { VERCEL_URL: 'example.invalid' } } });
   const flush = async () => { while (jobs.length) await jobs.shift()(); };
   return { ...analytics, ref, events, jobs, flush };
 }
