@@ -23,7 +23,12 @@ export default function AppShell({
         <SidebarWithHeader series={series} />
         <div style={{ position: 'relative', minHeight: '100vh', paddingTop: '80px' }}>{children}</div>
         <DanishInviteBanner />
-        <Analytics />
+        <Analytics beforeSend={event => {
+          if (event.type === 'event' && event.url.includes('utm_campaign=')) {
+            return { ...event, url: event.url.split(/[?#]/)[0] };
+          }
+          return event;
+        }} />
         <SpeedInsights />
       </AuthProvider>
     </Providers>
