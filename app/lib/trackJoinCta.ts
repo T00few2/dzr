@@ -3,7 +3,7 @@ import { track } from '@vercel/analytics'
 // Use fixed placements so internal navigation never needs campaign parameters.
 export function trackJoinCta(placement: 'home' | 'about' | 'racing' | 'join') {
   try {
-    track('cta_click', {
+    track('web_cta_click', {
       placement,
       action: placement === 'join' ? 'start_signup' : 'join',
     })

@@ -10,8 +10,8 @@ test('join links distinguish website placement and signup start without blocking
   trackJoinCta('home');
   trackJoinCta('join');
   assert.deepEqual(events, [
-    ['cta_click', { placement: 'home', action: 'join' }],
-    ['cta_click', { placement: 'join', action: 'start_signup' }],
+    ['web_cta_click', { placement: 'home', action: 'join' }],
+    ['web_cta_click', { placement: 'join', action: 'start_signup' }],
   ]);
   analytics.track = () => { throw Error('unavailable'); };
   assert.doesNotThrow(() => trackJoinCta('about'));
