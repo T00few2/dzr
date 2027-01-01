@@ -341,10 +341,20 @@ async function handleQuizButton(interaction) {
 
   const quizId = withoutPrefix.slice(0, lastUnderscore);
   const index = Number.parseInt(withoutPrefix.slice(lastUnderscore + 1), 10);
+  // Keep the original question intact. Only a winning guess gets a public follow-up.
+  await interaction.deferUpdate();
+  const respond = async payload => {
+    try {
+      await interaction.followUp(payload);
+    } catch (error) {
+      // The generic editReply fallback would overwrite the shared quiz message.
+      console.error("Could not deliver quiz response:", error);
+    }
+  };
   const quiz = activeQuizzes.get(quizId);
 
   if (!quiz) {
-    await interaction.reply({
+    await respond({
       content: "This quiz is no longer active.",
       flags: MessageFlags.Ephemeral,
     });
@@ -352,7 +362,7 @@ async function handleQuizButton(interaction) {
   }
 
   if (quiz.resolved) {
-    await interaction.reply({
+    await respond({
       content: `Already solved — it was **${quiz.correctRoute.name}**.`,
       flags: MessageFlags.Ephemeral,
     });
@@ -361,13 +371,13 @@ async function handleQuizButton(interaction) {
 
   const answer = quiz.answers[index];
   if (!answer) {
-    await interaction.reply({ content: "Invalid answer.", flags: MessageFlags.Ephemeral });
+    await respond({ content: "Invalid answer.", flags: MessageFlags.Ephemeral });
     return true;
   }
 
   const userId = interaction.user.id;
   if (quiz.guesses.has(userId)) {
-    await interaction.reply({
+    await respond({
       content: "You've already guessed on this quiz — one try each!",
       flags: MessageFlags.Ephemeral,
     });
@@ -381,7 +391,7 @@ async function handleQuizButton(interaction) {
   } catch (err) {
     quiz.guesses.delete(userId);
     console.error("Quiz score update failed:", err.message || err);
-    await interaction.reply({
+    await respond({
       content: "Couldn't save that guess. Tap the button again.",
       flags: MessageFlags.Ephemeral,
     });
@@ -390,12 +400,12 @@ async function handleQuizButton(interaction) {
 
   const scoreLine = ` ${formatScoreChange(scored.score, scored.delta)}`;
   if (answer.correct) {
-    await interaction.reply({
+    await respond({
       content: `✅ Correct! **${quiz.correctRoute.name}** — nice one, ${interaction.user}!${scoreLine}`,
     });
     await closeQuiz(quizId, { winnerId: userId, reason: "solved" });
   } else {
-    await interaction.reply({
+    await respond({
       content: `❌ Not **${answer.name}**.${scoreLine} Someone else might still get it!`,
       flags: MessageFlags.Ephemeral,
     });
