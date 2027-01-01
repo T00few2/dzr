@@ -164,7 +164,8 @@ function reportButtonError(context, error) {
 }
 
 // Handle all interactions
-client.on("interactionCreate", async (interaction) => {
+const { registerInteractions } = require("./services/interactionDrain");
+const drainAndDisconnect = registerInteractions(client, async (interaction) => {
   if (isStreamingInteraction(interaction)) {
     await streamingHandlers.handle(interaction);
     handleInteractionCreate(interaction);
@@ -172,27 +173,24 @@ client.on("interactionCreate", async (interaction) => {
   }
   // Handle Zwift ID confirmation buttons
   if (interaction.isButton() && (interaction.customId.startsWith("confirm_zwiftid_") || interaction.customId.startsWith("cancel_zwiftid_"))) {
-    handleZwiftIdConfirmation(interaction).catch(error => reportButtonError("Zwift ID confirmation failed", error));
-    return;
+    return handleZwiftIdConfirmation(interaction).catch(error => reportButtonError("Zwift ID confirmation failed", error));
   }
   // Knowledge gap drafts in the moderators channel
   if (isGapDraftInteraction(interaction)) {
-    handleGapDraftInteraction(interaction).catch((error) => reportButtonError("Gap draft interaction failed:", error));
-    return;
+    return handleGapDraftInteraction(interaction).catch((error) => reportButtonError("Gap draft interaction failed:", error));
   }
   // Announcement drafts in the moderators channel
   if (isAnnouncerInteraction(interaction)) {
-    handleAnnouncerInteraction(interaction).catch((error) => reportButtonError("Announcer interaction failed:", error));
-    return;
+    return handleAnnouncerInteraction(interaction).catch((error) => reportButtonError("Announcer interaction failed:", error));
   }
   // 👍 / 🔕 on DM reminders
   if (isReminderInteraction(interaction)) {
-    handleReminderInteraction(interaction).catch((error) => reportButtonError("DM reminder interaction failed:", error));
-    return;
+    return handleReminderInteraction(interaction).catch((error) => reportButtonError("DM reminder interaction failed:", error));
   }
 
-  handleInteractions(interaction);
+  const handling = handleInteractions(interaction);
   handleInteractionCreate(interaction); // Also track for stats
+  await handling;
 });
 
 // Handle new members
@@ -268,11 +266,8 @@ async function gracefulShutdown() {
   const flush = flushAllCoachSessions()
     .then((count) => { if (count) console.log(`🚴 Flushed ${count} coach conversation(s)`); })
     .catch((err) => console.error('Coach session flush failed:', err?.message || err));
-  const cap = new Promise((resolve) => setTimeout(() => {
-    console.warn('⏱️ Shutdown cap reached before coach sessions finished flushing');
-    resolve();
-  }, SHUTDOWN_MAX_MS));
-  await Promise.race([Promise.all([statsGrace, flush]), cap]);
+  await drainAndDisconnect(Promise.all([statsGrace, flush]), SHUTDOWN_MAX_MS)
+    .catch(error => console.error("Discord shutdown failed", error));
   console.log('👋 Bot shutting down');
   await Sentry.close(2000);
   process.exit(0);
