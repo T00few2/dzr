@@ -1,3 +1,4 @@
+const { dmPayload } = require("../services/dmPayload");
 const { getWelcomeMessage, processMessageContent } = require("../services/contentApi");
 const config = require("../config/config");
 const shared = require("../constants.json");
@@ -59,7 +60,7 @@ async function previewDm(preset, userId) {
 }
 
 /**
- * /onboarding_preview: send yourself the DM a member in the given status would get, and show the
+ * /preview_dm_onboarding: send yourself the DM a member in the given status would get, and show the
  * public line. Uses the real templates and live fees/teams, and writes nothing.
  */
 async function handleOnboardingPreview(interaction) {
@@ -84,14 +85,14 @@ async function handleOnboardingPreview(interaction) {
     const content = buildMessage(keys, status, extras, await loadOnboardingTexts(require("../services/firebase").db));
 
     try {
-      await interaction.user.send({ content });
+      await interaction.user.send(dmPayload(content, keys).payload);
     } catch (error) {
       await interaction.editReply({ content: `⚠️ Kunne ikke sende DM (${error.message}). Åbn for DMs fra servermedlemmer.\n\n${publicText}` });
       return;
     }
     await interaction.editReply({ content: `✅ DM sendt for status \`${preset}\` (${keys.join(" + ")}). Intet er gemt.\n\n${publicText}` });
   } catch (error) {
-    console.error("❌ onboarding_preview Error:", error);
+    console.error("❌ preview_dm_onboarding Error:", error);
     await interaction.editReply({ content: "⚠️ Preview failed: " + error.message });
   }
 }

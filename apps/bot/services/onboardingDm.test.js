@@ -127,7 +127,7 @@ test("/join order: channel link, then the join link, then connect_intervals", as
   const last = await f.run("role");
   assert.deepEqual(last.keys, ["connect_intervals"]);
   assert.match(f.sent[2], /Chonky Chasers/);
-  assert.doesNotMatch(f.sent.join("\n"), /bliv ⭐ \*\*Klub Medlem/);
+  assert.doesNotMatch(f.sent.join("\n"), /bliv \*\*⭐ Klub Medlem/);
 });
 
 test("the channel link is never sent after the join link", async () => {

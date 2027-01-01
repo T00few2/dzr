@@ -48,7 +48,7 @@ function defaultOnboardingTexts({ siteOrigin, channels }) {
     ].join("\n\n"),
     link_zwift_id_join: [
       "**Tak for din betaling! Sidste skridt: link dit Zwift ID**",
-      `Gør det her: ${site}/join/zwift-id – så er du både ⭐ Klub Medlem og ✅ Verificeret Medlem.`,
+      `Tilknyt dit Zwift ID på ${site}/join/zwift-id – så er du både ⭐ Klub Medlem og ✅ Verificeret Medlem.`,
       "Kender du ikke dit Zwift ID? Skriv dit navn, som det står på Zwift/ZwiftPower, til mig her – så finder jeg dig og viser profilen, så du kan bekræfte.",
     ].join("\n"),
     meet_verification: [
@@ -57,9 +57,9 @@ function defaultOnboardingTexts({ siteOrigin, channels }) {
     ].join("\n"),
     become_club_member: [
       "**Du er nu ✅ Verificeret Medlem 🎉**",
-      "Næste skridt, hvis du vil: bliv ⭐ **Klub Medlem**. Det giver bl.a. adgang til DZR Coach – en træningscoach her på Discord, der kender dine data.",
+      "Næste skridt, hvis du vil: bliv **⭐ Klub Medlem**. Det giver bl.a. adgang til DZR Coach – en træningscoach her på Discord, der kender dine data.",
       "Kontingent: {fee}.",
-      `Meld dig ind her: ${site}/join`,
+      `Meld dig ind på ${site}/join`,
     ].join("\n"),
     club_role_pending: [
       "**Din ⭐ Klub Medlem-status er ved at blive opdateret**",
@@ -67,7 +67,9 @@ function defaultOnboardingTexts({ siteOrigin, channels }) {
     ].join("\n"),
     connect_intervals: [
       "**Velkommen som ⭐ Klub Medlem 🥳**",
-      "Som klubmedlem kan du bruge **DZR Coach**. Skriv `/coach` på serveren, så får du et link til at forbinde din intervals.icu-konto, og coachen skriver til dig.",
+      "Som ⭐ Klub Medlem kan du bruge DZR Coach – en træningscoach her på Discord, der kender dine data og svarer på spørgsmål om din træning.",
+      "Skriv `/coach` på serveren, så får du et link til at forbinde din intervals.icu-konto, og coachen skriver til dig.",
+      `Du kan også bruge ${site}/members-zone/my-pages/coach til at forbinde din intervals.icu-konto.`,
       `Leder du efter et hold? Se <#${channels.teamsLookingForRiders}> eller spørg mig.`,
       "Disse hold søger ryttere lige nu: {teams}.",
     ].join("\n"),

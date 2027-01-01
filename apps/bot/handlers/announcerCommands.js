@@ -1,3 +1,4 @@
+const { dmPayload } = require("../services/dmPayload");
 const shared = require("../constants.json");
 const { runDaily, setPaused, readState } = require("../services/announcer");
 const { loadSettings } = require("../services/announcer/settings");
@@ -98,8 +99,8 @@ async function handleAnnouncerPreviewDm(interaction) {
   const step = interaction.options.getString("step");
   try {
     const { db } = require("../services/firebase");
-    await interaction.user.send({ content: reminderText(step, await loadSettings(db)) });
-    await interaction.editReply({ content: `✅ Påmindelsen for \`${step}\` er sendt til dig som DM (uden knapper). Intet er gemt.` });
+    await interaction.user.send(dmPayload(reminderText(step, await loadSettings(db)), [step], 1).payload);
+    await interaction.editReply({ content: `✅ Påmindelsen for \`${step}\` er sendt til dig som DM (uden knapper til feedback). Intet er gemt.` });
   } catch (error) {
     await interaction.editReply({ content: `⚠️ Kunne ikke sende DM (${error.message}).` });
   }

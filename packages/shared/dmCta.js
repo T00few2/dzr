@@ -1,6 +1,6 @@
 // Only known template destinations. Never pass arbitrary chat or OAuth links here.
 const actions = {
-  become_club_member: ["join", "/join", "⭐ Bliv klubmedlem"],
+  become_club_member: ["join", "/join", "Bliv ⭐ Klub Medlem"],
   link_zwift_id_join: ["link_zwift_id", "/join/zwift-id", "🔗 Tilknyt Zwift ID"],
   renew_membership: ["renewal", "/members-zone/my-pages/membership", "💚 Forny medlemskab"],
   connect_intervals: ["connect_intervals", "/members-zone/my-pages/coach", "📊 Forbind Intervals.icu"],

@@ -287,12 +287,12 @@ export default function OnboardingAdminPage() {
       <TextTemplatesEditor
         apiPath="/api/admin/onboarding/texts"
         title="Onboarding DM texts"
-        description="The DMs the bot sends new members, one per onboarding step. Preview one in Discord with /onboarding_preview."
+        description="The DMs the bot sends new members, one per onboarding step. A single matching DZR link becomes a website button. Preview the DM with /preview_dm_onboarding."
       />
       <TextTemplatesEditor
         apiPath="/api/admin/announcer/reminders"
         title="DM reminder texts"
-        description="The reminders the bot sends members who are stuck on a step, when they are active on the server. Preview one in Discord with /announcer_preview_dm."
+        description="The reminders the bot sends members who are stuck on a step, when they are active on the server. Preview the message and website button with /preview_dm_reminder."
         disabledNote="DM reminders are currently switched off (Announcer page)."
       />
 
