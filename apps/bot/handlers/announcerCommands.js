@@ -4,20 +4,7 @@ const { loadSettings } = require("../services/announcer/settings");
 const { funnel } = require("../services/announcer/dmStats");
 const { reminderText } = require("../services/announcer/dmReminders");
 const { listOpenDrafts } = require("../services/announcer/drafts");
-const { toMs } = require("../services/announcer/pacing");
-
-const STEP_LABELS = {
-  link_zwift_id_channel: "Link Zwift ID",
-  link_zwift_id_join: "Link Zwift ID (/join)",
-  meet_verification: "Verificering",
-  become_club_member: "Bliv klubmedlem",
-  club_role_pending: "Klubrolle afventer",
-  connect_intervals: "DZR Coach",
-  join_companion: "Companion-klub",
-  renew_membership: "Forny medlemskab",
-  intro: "Intro",
-  join: "Velkomst",
-};
+const { formatStats } = require("../services/announcer/formatStats");
 
 function isAdmin(interaction) {
   return interaction.member?.permissions?.has("Administrator");
@@ -27,11 +14,6 @@ async function adminOnly(interaction) {
   if (isAdmin(interaction)) return true;
   await interaction.editReply({ content: "❌ This command is for administrators only." });
   return false;
-}
-
-function when(value) {
-  const ms = toMs(value);
-  return ms ? `<t:${Math.floor(ms / 1000)}:R>` : "aldrig";
 }
 
 /** /announcer_run: the candidates in pick order, and optionally a draft of the first one now. */
@@ -73,19 +55,8 @@ async function handleAnnouncerStats(interaction) {
     const state = await readState(db);
     const open = await listOpenDrafts(db);
 
-    const table = Object.entries(rows)
-      .sort((a, b) => b[1].sent - a[1].sent)
-      .map(([step, row]) => `**${STEP_LABELS[step] || step}**: sendt ${row.sent} · lukkede DMs ${row.failed} · reageret ${row.engaged} · gennemført ${row.converted} · tavse ${row.silent}`);
-    const recent = (state.published || []).slice(-5).reverse().map((row) => `• ${row.kind} ${when(row.at)} i <#${row.channelId}>`);
     await interaction.editReply({
-      content: [
-        "**Botten DMs** (reageret = svaret eller trykket på en knap; tavse = leveret for mindst " +
-          `${settings.signals.dmUnseen.silentDays} dage siden uden nogen reaktion – en øvre grænse for "ikke set")`,
-        ...(table.length ? table : ["Ingen DMs registreret endnu."]),
-        "",
-        `**Opslag** ${state.paused ? "(⏸️ pause)" : ""} – åbne udkast: ${open.length}`,
-        ...(recent.length ? recent : ["Ingen bot-opslag endnu."]),
-      ].join("\n").slice(0, 1900),
+      content: formatStats(rows, settings.signals.dmUnseen.silentDays, state, open.length),
     });
   } catch (error) {
     console.error("❌ announcer_stats Error:", error);
