@@ -1,3 +1,4 @@
+import { membershipEvent } from '@/app/lib/membershipAnalytics'
 import { readMembershipCoverage } from '@/app/api/membership/coverage'
 import { NextResponse } from 'next/server'
 import { adminDb } from '@/app/utils/firebaseAdminConfig'
@@ -55,6 +56,7 @@ export async function POST(req: Request) {
       },
     })
 
+    if (onboarding.session.zwiftId !== zwiftId) membershipEvent('web_zwift_linked')
     return NextResponse.json({ success: true, zwiftId }, { status: 200 })
   } catch (err: any) {
     return NextResponse.json({ error: err?.message || 'Failed to save Zwift ID' }, { status: 500 })

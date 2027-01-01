@@ -1,3 +1,4 @@
+import { membershipEvent } from '@/app/lib/membershipAnalytics'
 import { reportRecurringError } from '@/packages/shared/recurringError'
 import { vippsCallbackToken } from '@/app/lib/sharedSecret'
 import { NextResponse } from 'next/server'
@@ -65,6 +66,7 @@ export async function POST(req: Request) {
       status: 'created',
       coversYears,
       coveredThroughYear: Math.max(...coversYears),
+      webPaidEventClaimed: false,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     }, { merge: true })
@@ -125,6 +127,7 @@ export async function POST(req: Request) {
       updatedAt: new Date().toISOString(),
     }, { merge: true })
 
+    membershipEvent('web_checkout_started', { flow: 'renewal', payment_type: 'one_time' })
     return NextResponse.json({ url: checkoutUrlWithToken, reference }, { status: 200 })
   } catch (err: any) {
     reportRecurringError('renewal.create', 'Membership payment create failed')

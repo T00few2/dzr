@@ -1,3 +1,4 @@
+import { trackCheckoutPayment } from '@/app/lib/membershipAnalytics'
 import { syncPaidMembership } from '@/app/api/membership/syncPaidMembership'
 import { reportRecurringError } from '@/packages/shared/recurringError'
 import { adminDb } from '@/app/utils/firebaseAdminConfig'
@@ -84,6 +85,8 @@ export async function processOnboardingPayment(reference: string, expectedSessio
     updatedAt: paidAt,
   }, { merge: true })
 
+  // Only the Vipps callback omits the session ID. Browser URLs contain the reference.
+  if (expectedSessionId === undefined) trackCheckoutPayment(docRef, local)
   const roleSync = userId ? await syncPaidMembership(userId, fullName, 'onboarding-payment') : undefined
   return completeOnboardingPayment({
     onboardingSessionId, reference: cleanReference, paymentId: `checkout_${cleanReference}`, userId, paidAt, roleSync,

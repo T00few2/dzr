@@ -1,5 +1,6 @@
 'use client'
 
+import { track } from '@vercel/analytics'
 import React from 'react'
 import {
   Badge,
@@ -180,6 +181,7 @@ export default function JoinIndexPage() {
             <Button
               as="a"
               href="/join/discord"
+              onClick={() => track('web_signup_started')}
               colorScheme="red"
               size="lg"
               leftIcon={<FaDiscord />}
