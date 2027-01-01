@@ -66,6 +66,7 @@ export async function POST(req: Request) {
       status: 'created',
       coversYears,
       coveredThroughYear: Math.max(...coversYears),
+      webPaidEventClaimed: false,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     }, { merge: true })

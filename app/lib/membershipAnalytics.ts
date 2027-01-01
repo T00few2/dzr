@@ -33,7 +33,8 @@ export function membershipEvent(name: EventName, data?: Payment, payment?: Docum
 }
 
 export function trackCheckoutPayment(payment: DocumentReference, local: FirebaseFirestore.DocumentData) {
-  if (local.paidAt || !local.createdAt || local.paymentProvider !== 'vipps-checkout') return
+  // New checkouts start unclaimed. A browser confirmation may already have set paidAt.
+  if (local.webPaidEventClaimed !== false || !local.createdAt || local.paymentProvider !== 'vipps-checkout') return
   membershipEvent('web_membership_paid', {
     flow: local.onboardingSessionId ? 'signup' : 'renewal', payment_type: 'one_time',
   }, payment)

@@ -241,7 +241,7 @@ function loadOnboardingModules(f) {
     getOnboardingSessionFromRequest: async () => ({ sessionId, session: f.state.docs.get(`onboarding_sessions/${sessionId}`) }),
   };
   const dependencies = {
-    '@/app/lib/membershipAnalytics': { membershipEvent() {}, trackCheckoutPayment() {} },
+    '@/app/lib/membershipAnalytics': { membershipEvent() {}, trackCheckoutPayment() { f.state.paidEvents++; } },
     '@/app/utils/firebaseAdminConfig': { adminDb: f.db },
     '@/app/utils/discordRoleSync': f.website,
     '@/app/api/onboarding/_lib/session': session,
@@ -293,6 +293,16 @@ test('future coverage alone cannot complete onboarding, even with a stale paid s
   assert.equal(body.currentStatus, 'community');
   assert.deepEqual(body.coveredYears, [year + 1]);
   assert.equal(body.coveredThroughYear, year + 1);
+});
+
+test('only the onboarding callback requests analytics after browser confirmation', async () => {
+  const f = createJoinFixture();
+  f.state.paidEvents = 0;
+  const { payment, sessionId } = loadOnboardingModules(f);
+  await payment.processOnboardingPayment('test', sessionId);
+  assert.equal(f.state.paidEvents, 0);
+  await payment.processOnboardingPayment('test');
+  assert.equal(f.state.paidEvents, 1);
 });
 
 for (const failCollection of [null, 'users', 'verificationSettings']) {

@@ -85,7 +85,8 @@ export async function processOnboardingPayment(reference: string, expectedSessio
     updatedAt: paidAt,
   }, { merge: true })
 
-  trackCheckoutPayment(docRef, local)
+  // Only the Vipps callback omits the session ID. Browser URLs contain the reference.
+  if (expectedSessionId === undefined) trackCheckoutPayment(docRef, local)
   const roleSync = userId ? await syncPaidMembership(userId, fullName, 'onboarding-payment') : undefined
   return completeOnboardingPayment({
     onboardingSessionId, reference: cleanReference, paymentId: `checkout_${cleanReference}`, userId, paidAt, roleSync,

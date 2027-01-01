@@ -71,6 +71,7 @@ export async function POST(req: Request) {
       coversYears,
       coveredThroughYear: Math.max(...coversYears),
       attribution: onboarding.session.utm || {},
+      webPaidEventClaimed: false,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     }, { merge: true })

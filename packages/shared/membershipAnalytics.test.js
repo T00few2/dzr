@@ -22,9 +22,9 @@ function fixture(status = 'succeeded') {
 
 const order = { createdAt: '2027-01-01', paymentProvider: 'vipps-checkout', userId: 'private' };
 
-test('callback and browser confirmation claim one event even with the same stale snapshot', async () => {
+test('repeated callbacks claim one event after browser confirmation set paidAt', async () => {
   const { trackCheckoutPayment, ref, events, flush } = fixture();
-  for (let i = 0; i < 2; i++) trackCheckoutPayment(ref, { ...order, onboardingSessionId: 'secret' });
+  for (let i = 0; i < 2; i++) trackCheckoutPayment(ref, { ...order, webPaidEventClaimed: false, paidAt: '2027-01-02', onboardingSessionId: 'secret' });
   assert.equal(events.length, 0);
   await flush();
   assert.deepEqual(events, [['web_membership_paid', { flow: 'signup', payment_type: 'one_time' }]]);
@@ -34,8 +34,8 @@ test('historical, failed and unavailable payments do not produce success events'
   const { trackCheckoutPayment, ref, events, jobs, flush } = fixture('failed');
   trackCheckoutPayment(ref, { ...order, paidAt: '2027-01-02' });
   assert.equal(jobs.length, 0);
-  trackCheckoutPayment(ref, order);
-  trackCheckoutPayment({ firestore: { runTransaction: async () => { throw Error('offline'); } } }, order);
+  trackCheckoutPayment(ref, { ...order, webPaidEventClaimed: false });
+  trackCheckoutPayment({ firestore: { runTransaction: async () => { throw Error('offline'); } } }, { ...order, webPaidEventClaimed: false });
   await flush();
   assert.deepEqual(events, []);
 });
