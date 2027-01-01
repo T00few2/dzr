@@ -1,3 +1,4 @@
+import { membershipEvent } from '@/app/lib/membershipAnalytics'
 import { dmCta } from '@/packages/shared/dmCta'
 import { siteOrigin } from '@/packages/shared/constants.json'
 import { NextResponse } from 'next/server'
@@ -85,6 +86,8 @@ export async function GET(req: Request) {
       ...encryptedTokenFields(accessToken, ''),
     }
     await adminDb.collection(INTERVALS_CONNECTIONS_COLLECTION).doc(discordId).set(doc)
+
+    membershipEvent('web_intervals_connected')
 
     // First connection gets a short pointer at the setup page — this is the moment they are
     // paying attention. The long how-it-works text stays available when they ask for it.

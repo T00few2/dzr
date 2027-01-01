@@ -1,6 +1,5 @@
 'use client';
 
-import { trackJoinCta } from '@/app/lib/trackJoinCta';
 import React from 'react';
 import { useSession } from 'next-auth/react';
 import {
@@ -155,7 +154,6 @@ export default function AboutPageContent() {
               <Button
                 as="a"
                 href="/join"
-                onClick={() => trackJoinCta('about')}
                 bg="#ad1a2d"
                 color="white"
                 _hover={{ bg: '#8a1524' }}

@@ -1,6 +1,5 @@
 'use client';
 
-import { trackJoinCta } from '@/app/lib/trackJoinCta';
 import {
   Badge,
   Box,
@@ -112,7 +111,6 @@ export default function RacingPageContent() {
             <Button
               as="a"
               href="/join"
-              onClick={() => trackJoinCta('racing')}
               bg="#ad1a2d"
               color="white"
               _hover={{ bg: '#8a1524' }}

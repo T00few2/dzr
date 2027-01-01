@@ -1,3 +1,4 @@
+import { trackCheckoutPayment } from '@/app/lib/membershipAnalytics'
 import { syncPaidMembership } from '@/app/api/membership/syncPaidMembership'
 import { reportRecurringError } from '@/packages/shared/recurringError'
 import { NextResponse } from 'next/server'
@@ -106,6 +107,7 @@ export async function POST(req: Request) {
         updatedAt: paidAt,
       }, { merge: true })
 
+      trackCheckoutPayment(docRef, local)
       // Update membership record
       if (userId) {
         const roleSync = await syncPaidMembership(userId, fullName, 'membership-callback')

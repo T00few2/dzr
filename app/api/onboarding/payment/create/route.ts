@@ -1,3 +1,4 @@
+import { membershipEvent } from '@/app/lib/membershipAnalytics'
 import { startSubscription } from '@/app/api/membership/subscriptionActions'
 import { reportRecurringError } from '@/packages/shared/recurringError'
 import { vippsCallbackToken } from '@/app/lib/sharedSecret'
@@ -121,6 +122,7 @@ export async function POST(req: Request) {
       updatedAt: new Date().toISOString(),
     }, { merge: true })
 
+    membershipEvent('web_checkout_started', { flow: 'signup', payment_type: 'one_time' })
     return NextResponse.json({ reference, url }, { status: 200 })
   } catch (err: any) {
     reportRecurringError('onboarding.create', 'Onboarding payment create failed')

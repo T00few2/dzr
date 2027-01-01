@@ -1,6 +1,6 @@
 'use client'
 
-import { trackJoinCta } from '@/app/lib/trackJoinCta'
+import { track } from '@vercel/analytics'
 import React from 'react'
 import {
   Badge,
@@ -181,7 +181,7 @@ export default function JoinIndexPage() {
             <Button
               as="a"
               href="/join/discord"
-              onClick={() => trackJoinCta('join')}
+              onClick={() => track('web_signup_started')}
               colorScheme="red"
               size="lg"
               leftIcon={<FaDiscord />}

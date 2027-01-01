@@ -5,6 +5,7 @@ const { offer: options, compile } = require('./test-support/membership');
 const settingsReader = compile('api/membership/membershipSettings');
 const validator = compile('api/membership/validateMembershipPayment');
 const { manualPaymentBlocker } = loadCommonJs(compile('lib/membershipSubscription'), {
+  '@/app/lib/membershipAnalytics': { membershipEvent() {} },
   '@/app/api/membership/coverage': {},
   '@/app/api/membership/syncPaidMembership': {},
   '@/packages/shared/recurringError': {},
@@ -67,6 +68,7 @@ function fixture(route, now = '2026-12-01') {
     },
   };
   const deps = {
+    '@/app/lib/membershipAnalytics': { membershipEvent() {} },
     'next/server': { NextResponse: { json: (body, { status = 200 } = {}) => ({ body, status }) } },
     'next-auth/jwt': { getToken: async () => ({ discordId: userId }) },
     '@/app/api/onboarding/_lib/session': {

@@ -47,8 +47,9 @@ function fakeDb() {
 
 function setup({ agreement = 'ACTIVE', charges = [], failCapture = false } = {}) {
   const db = fakeDb();
-  const vipps = { agreement, charges, captures: [], created: [], failures: [], roleSyncs: [], drafts: 0, old: new Map() };
+  const vipps = { analytics: [], agreement, charges, captures: [], created: [], failures: [], roleSyncs: [], drafts: 0, old: new Map() };
   const mod = loadCommonJs(source, {
+    '@/app/lib/membershipAnalytics': { membershipEvent(name, props) { vipps.analytics.push([name, props]); } },
     '@/packages/shared/recurringError': { reportRecurringError: (...args) => vipps.failures.push(args[0]) },
     '@/app/utils/firebaseAdminConfig': { adminDb: db },
     ...membershipModules(db, db.docs, {
@@ -304,6 +305,10 @@ test('the next yearly charge is created once, then granted when Vipps takes it',
   vipps.charges.push({ id: 'chr_2028', status: 'CHARGED', amount: 5000, due: '2028-01-01' });
   await mod.syncSubscription('u1', at('2028-01-01T05:00:00Z'));
   assert.deepEqual(db.docs.get('payments/recurring_chr_2028').coversYears, [2028]);
+  assert.deepEqual(vipps.analytics, [
+    ['web_checkout_started', { flow: 'renewal', payment_type: 'subscription' }],
+    ['web_membership_paid', { flow: 'renewal', payment_type: 'subscription' }],
+  ]);
   assert.equal(db.docs.get('memberships/u1').coveredThroughYear, 2028);
   assert.deepEqual(db.docs.get('memberships/u1').coveredYears, [2027, 2028]);
 });
@@ -496,6 +501,7 @@ async function joinFixture(options) {
     ...membershipModules(db, db.docs, {}),
   };
   db.docs.set('onboarding_sessions/join', rider.session);
+  deps['@/app/lib/membershipAnalytics'] = { trackCheckoutPayment() {} };
   deps['@/app/api/onboarding/_lib/payment'] = loadCommonJs(compile('api/onboarding/_lib/payment'), deps);
   deps['@/app/api/membership/subscriptionActions'] = loadCommonJs(compile('api/membership/subscriptionActions'), deps);
   const route = loadCommonJs(compile('api/onboarding/subscription/route'), deps);
