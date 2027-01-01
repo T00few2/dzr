@@ -248,6 +248,12 @@ class DiscordPostTests(unittest.TestCase):
             self.assertEqual(generate({}), "a" * 2000)
             create.return_value.choices[0].message.content = "a" * 1998 + "🚴more"
             self.assertEqual(generate({}), "a" * 1998 + "…")
+            request = create.call_args.kwargs
+            self.assertEqual(request["model"], "gpt-6-luna")
+            # Reasoning models budget hidden tokens through max_completion_tokens.
+            self.assertIn("max_completion_tokens", request)
+            self.assertNotIn("max_tokens", request)
+            self.assertNotIn("temperature", request)
         self.assertEqual(warning.call_count, 2)
 
     def test_tagging_can_push_a_single_post_over_the_discord_limit(self):

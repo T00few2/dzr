@@ -7,6 +7,8 @@ import firebase as fb
 import re
 
 DISCORD_LIMIT = 2000
+# Includes hidden reasoning tokens, so leave room beyond the visible message.
+MAX_COMPLETION_TOKENS = 4000
 LENGTH_INSTRUCTION = "Skriv højst 1750 tegn inklusive mellemrum og ZwiftID’er. Prioritér højdepunkterne."
 
 
@@ -24,7 +26,7 @@ def _fit_discord_message(text: str) -> str:
 
 
 class ZwiftCommentator:
-    def __init__(self, api_key: str, model: str = "gpt-4o"):
+    def __init__(self, api_key: str, model: str = "gpt-6-luna"):
         self.client = OpenAI(api_key=api_key)
         self.model = model
 
@@ -86,8 +88,8 @@ Kommentar:
                 {"role": "system", "content": "Du er en passioneret dansk cykelsportskommentator."},
                 {"role": "user", "content": prompt}
             ],
-            temperature=0.9,
-            max_tokens=1000
+            reasoning_effort="low",
+            max_completion_tokens=MAX_COMPLETION_TOKENS,
         )
 
         return _fit_discord_message(response.choices[0].message.content)
@@ -129,8 +131,8 @@ Stil
                     "fortællestemme og underspillede humor."},
                 {"role": "user", "content": prompt}
             ],
-            temperature=0.9,
-            max_tokens=750
+            reasoning_effort="low",
+            max_completion_tokens=MAX_COMPLETION_TOKENS,
         )
 
         return _fit_discord_message(response.choices[0].message.content)
