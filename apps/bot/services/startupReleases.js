@@ -18,27 +18,20 @@ const descriptions = {
   website: "Hjemmesiden er live i produktion.",
 };
 
-async function sendSummary({ client, db, guildId, channelId }, releases, isStopped) {
-  if (!releases.length) return;
+async function announce({ client, guildId, channelId }, service, version, receipt, key, isStopped) {
   const channel = await client.channels.fetch(channelId);
   if (!channel?.isSendable() || channel.guildId !== guildId) throw new Error("Invalid release notification channel");
 
-  // Another instance may have announced some of these versions during the wait.
-  const receipts = await Promise.all(releases.map(({ receipt }) => receipt.get()));
-  const pending = releases.filter((_, index) => !receipts[index].data()?.messageId);
-  if (!pending.length || isStopped()) return;
+  // Another instance may have announced this version while we fetched the channel.
+  if ((await receipt.get()).data()?.messageId || isStopped()) return;
 
-  const key = pending.map(({ key }) => key).join("|");
   const message = await channel.send({
-    content: pending.map(({ service, version }) =>
-      `✅ ${descriptions[service]}\nVersion \`${version}\``).join("\n"),
+    content: `✅ ${descriptions[service]}\nVersion \`${version}\``,
     allowedMentions: { parse: [] },
     nonce: createHash("sha256").update(key).digest("hex").slice(0, 24),
     enforceNonce: true,
   });
-  const batch = db.batch();
-  for (const { receipt } of pending) batch.set(receipt, { messageId: message.id });
-  await batch.commit();
+  await receipt.set({ messageId: message.id });
 }
 
 function startReleaseChecks(options) {
@@ -48,16 +41,10 @@ function startReleaseChecks(options) {
   if (websiteUrl) sources.website = () => readVersion(websiteUrl, "website", fetchImpl);
 
   const services = Object.keys(sources);
-  const confirmed = new Map();
+  const done = new Set();
   const checking = new Set();
-  let expired = false;
   let stopped = false;
-  let sending = false;
-  const deadline = setTimeout(() => {
-    expired = true;
-    clearInterval(timer);
-    void publish();
-  }, 15 * 60_000);
+  const deadline = setTimeout(stop, 15 * 60_000);
 
   function stop() {
     stopped = true;
@@ -65,34 +52,21 @@ function startReleaseChecks(options) {
     clearInterval(timer);
   }
 
-  async function publish() {
-    if (sending || stopped) return;
-    sending = true;
-    try {
-      const releases = services.map((service) => confirmed.get(service)).filter(Boolean);
-      await sendSummary(options, releases, () => stopped);
-      stop();
-    } catch (error) {
-      console.error("Could not announce production releases:", error.message);
-    } finally {
-      sending = false;
-    }
-  }
-
   async function check(service) {
-    if (checking.has(service) || confirmed.has(service)) return;
+    if (stopped || checking.has(service) || done.has(service)) return;
     checking.add(service);
     try {
       const version = await sources[service]();
-      if (!version || stopped || expired) return;
+      if (!version || stopped) return;
       const key = `${channelId}_${service}_${version}`;
       const receipt = db.collection("production_release_notices").doc(key);
       const announced = (await receipt.get()).data()?.messageId;
-      if (stopped || expired) return;
+      if (stopped) return;
       // Only the bot knows its target version. Public endpoints may still serve an old release.
-      if (!announced) confirmed.set(service, { service, version, key, receipt });
-      else if (service === "bot") confirmed.set(service, null);
-      if (confirmed.size === services.length) void publish();
+      if (announced && service !== "bot") return;
+      if (!announced) await announce(options, service, version, receipt, key, () => stopped);
+      done.add(service);
+      if (done.size === services.length) stop();
     } catch (error) {
       console.error(`Could not check ${service} release:`, error.message);
     } finally {
@@ -101,8 +75,7 @@ function startReleaseChecks(options) {
   }
 
   function poll() {
-    if (confirmed.size === services.length) void publish();
-    else services.forEach(check);
+    services.forEach(check);
   }
 
   const timer = setInterval(poll, 60_000);
