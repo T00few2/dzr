@@ -2,6 +2,7 @@
 
 import SidebarWithHeader from '@/components/Sidebar';
 import { Analytics } from '@vercel/analytics/react';
+import { useCtaLanding } from './lib/useCtaLanding';
 import { SpeedInsights } from '@vercel/speed-insights/next';
 import { AuthProvider } from '@/components/auth/AuthContext';
 import { Providers } from './providers';
@@ -15,6 +16,7 @@ export default function AppShell({
   children: React.ReactNode;
   series: PublishedSeriesLink[];
 }) {
+  useCtaLanding();
   return (
     <Providers>
       <AuthProvider>
