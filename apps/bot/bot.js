@@ -165,7 +165,7 @@ function reportButtonError(context, error) {
 
 // Handle all interactions
 const { registerInteractions } = require("./services/interactionDrain");
-const drainInteractions = registerInteractions(client, async (interaction) => {
+const drainAndDisconnect = registerInteractions(client, async (interaction) => {
   if (isStreamingInteraction(interaction)) {
     await streamingHandlers.handle(interaction);
     handleInteractionCreate(interaction);
@@ -257,7 +257,6 @@ let stopReleaseChecks;
 async function gracefulShutdown() {
   if (shuttingDown) return;
   shuttingDown = true;
-  const drained = drainInteractions();
   stopReleaseChecks?.();
   streaming.stop();
   require("./services/interactionFailure").markInteractionShutdown();
@@ -267,15 +266,8 @@ async function gracefulShutdown() {
   const flush = flushAllCoachSessions()
     .then((count) => { if (count) console.log(`🚴 Flushed ${count} coach conversation(s)`); })
     .catch((err) => console.error('Coach session flush failed:', err?.message || err));
-  const finish = async () => {
-    await Promise.all([statsGrace, flush, drained]);
-    await client.destroy();
-  };
-  const cap = new Promise((resolve) => setTimeout(() => {
-    console.warn('⏱️ Shutdown cap reached while draining bot work');
-    resolve();
-  }, SHUTDOWN_MAX_MS));
-  await Promise.race([finish(), cap]).catch(error => console.error("Discord shutdown failed", error));
+  await drainAndDisconnect(Promise.all([statsGrace, flush]), SHUTDOWN_MAX_MS)
+    .catch(error => console.error("Discord shutdown failed", error));
   console.log('👋 Bot shutting down');
   await Sentry.close(2000);
   process.exit(0);
