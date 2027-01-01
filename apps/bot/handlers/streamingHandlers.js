@@ -101,8 +101,8 @@ function createStreamingHandlers({ service, guildId, adminRoleId, channelId, str
       const userId = interaction.user.id;
       if (interaction.customId && owner !== userId) throw new StreamingError("not_owner", "Start dit eget flow med /streaming_add.", 403);
 
-      // Slash and modal submissions can acknowledge before I/O. Buttons that open a modal cannot.
-      if (commandName === "streaming_add" || savesChannels) {
+      // Only buttons that open a modal need to reserve the initial response.
+      if (!opensChannels) {
         await interaction.deferReply({ flags: MessageFlags.Ephemeral });
       }
 
@@ -127,7 +127,6 @@ function createStreamingHandlers({ service, guildId, adminRoleId, channelId, str
         return true;
       }
 
-      if (!interaction.deferred) await interaction.deferReply({ flags: MessageFlags.Ephemeral });
       if (commandName === "streaming_add") {
         const existing = await service.getRegistration(userId);
         if (existing) await showGuide(interaction, url, existing);
@@ -175,6 +174,7 @@ function createStreamingHandlers({ service, guildId, adminRoleId, channelId, str
         await interaction.editReply({ content: "Start igen med /streaming_add." });
       }
     } catch (error) {
+      if (error.code === 10062) return true;
       // In particular, never log Discord payloads: onboarding contains the one-time plaintext key.
       const content = error instanceof StreamingError ? error.userMessage : "DZR Streaming kunne ikke gennemføre handlingen. Prøv igen om lidt.";
       const retryChannels = savesChannels

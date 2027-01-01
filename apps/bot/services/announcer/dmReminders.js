@@ -395,6 +395,7 @@ async function runReminderSweep(client, { deps } = {}) {
 
 /** The 👍 / 🔕 buttons on a reminder DM. */
 async function handleReminderInteraction(interaction, deps) {
+  await interaction.deferUpdate();
   const db = deps?.db || require("../firebase").db;
   const [, action, step] = interaction.customId.split(":");
   const field = action === "stop" ? "snoozedAt" : "clickedAt";
@@ -402,7 +403,7 @@ async function handleReminderInteraction(interaction, deps) {
   const reply = action === "stop"
     ? "Forstået 🔕 Jeg minder dig ikke om det her igen. Skriv til mig, hvis du får brug for hjælp."
     : "Super 👍 Skriv til mig her, hvis du går i stå undervejs.";
-  await interaction.update({ components: [] });
+  await interaction.editReply({ components: [] });
   await interaction.followUp({ content: reply });
 }
 

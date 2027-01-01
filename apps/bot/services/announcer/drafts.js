@@ -405,13 +405,14 @@ async function handleAnnouncerInteraction(interaction, deps = defaultDeps()) {
   }
 
   if (action === "reject") {
+    await interaction.deferUpdate();
     const result = await closeDraft(draftId, "rejected", { by }, deps);
     if (!result.ok) {
-      await interaction.reply({ content: `Forslaget er ${ALREADY[result.state] || "afgjort"}.`, flags: MessageFlags.Ephemeral });
+      await interaction.followUp({ content: `Forslaget er ${ALREADY[result.state] || "afgjort"}.`, flags: MessageFlags.Ephemeral });
       return;
     }
     const embed = EmbedBuilder.from(interaction.message.embeds[0]).setFooter({ text: `❌ Afvist af ${by}` });
-    await interaction.update({ embeds: [embed], components: [] });
+    await interaction.editReply({ embeds: [embed], components: [] });
   }
 }
 
