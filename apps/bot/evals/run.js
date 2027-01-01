@@ -34,7 +34,7 @@ const { fixtures } = require("./fixtures");
 
 const DRY_RUN = process.argv.includes("--dry-run");
 const ONLY = (process.argv.find((a) => a.startsWith("--only=")) || "").slice("--only=".length);
-const MODEL = process.env.COACH_EVAL_MODEL || "gpt-5-mini";
+const MODEL = process.env.COACH_EVAL_MODEL || "gpt-6-luna";
 const JUDGE_MODEL = process.env.COACH_EVAL_JUDGE_MODEL || "gpt-6.1-sol";
 const BASE_EFFORT = process.env.COACH_EVAL_EFFORT || "low";
 const REPEATS = Math.min(5, Math.max(1, Number.parseInt(process.env.COACH_EVAL_REPEATS || "1", 10) || 1));
