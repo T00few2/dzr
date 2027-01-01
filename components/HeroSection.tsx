@@ -1,5 +1,6 @@
 'use client'
 
+import { trackJoinCta } from '@/app/lib/trackJoinCta'
 import { DZR_slogan, DZR_logo } from '@/app/gasp'
 import { motion } from 'framer-motion';
 import './css/Hero.css'
@@ -59,6 +60,7 @@ export default function HeroSection() {
             <Button
               as={Link}
               href="/join"
+              onClick={() => trackJoinCta('home')}
               style={{ textDecoration: 'none' }}
               rounded={'full'}
               size={'lg'}

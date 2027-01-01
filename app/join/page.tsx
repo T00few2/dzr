@@ -1,5 +1,6 @@
 'use client'
 
+import { trackJoinCta } from '@/app/lib/trackJoinCta'
 import React from 'react'
 import {
   Badge,
@@ -180,6 +181,7 @@ export default function JoinIndexPage() {
             <Button
               as="a"
               href="/join/discord"
+              onClick={() => trackJoinCta('join')}
               colorScheme="red"
               size="lg"
               leftIcon={<FaDiscord />}
