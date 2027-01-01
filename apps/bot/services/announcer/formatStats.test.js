@@ -16,7 +16,7 @@ test("aligns counts by column and lists closed DMs separately", () => {
   assert.match(output, /Lukkede DM’er\*\* · Intro 2\n/);
   assert.match(output, /mindst 1 dag\./);
   assert.match(output, /På pause/);
-  assert.match(output, /Nye funktioner\*\* · <t:1700000000:R> i <#123>/);
+  assert.match(output, /Nyt i botten og på hjemmesiden\*\* · <t:1700000000:R> i <#123>/);
 });
 
 test("handles empty stats and posts", () => {

@@ -1,4 +1,5 @@
 const { toMs } = require("./pacing");
+const { KIND_LABELS } = require("./signals");
 
 const steps = {
   link_zwift_id_channel: "Zwift ID",
@@ -11,16 +12,6 @@ const steps = {
   intro: "Intro",
   join: "Velkomst",
   renew_membership: "Fornyelse",
-};
-
-const topics = {
-  upcomingClubEvents: "Kommende arrangementer",
-  newFeatures: "Nye funktioner",
-  unlinkedZwiftId: "Manglende Zwift ID",
-  notInCompanionClub: "Companion-klubben",
-  dmUnseen: "Tjek dine DM’er",
-  featureSpotlight: "Udvalgt funktion",
-  evergreen: "Fast opslag",
 };
 
 function formatStats(rows, days, state, openCount) {
@@ -56,7 +47,7 @@ function formatStats(rows, days, state, openCount) {
   for (const { kind, at, channelId } of recent) {
     const ms = toMs(at);
     const time = ms ? `<t:${Math.floor(ms / 1000)}:R>` : "ukendt tidspunkt";
-    lines.push(`• **${topics[kind] || kind}** · ${time} i <#${channelId}>`);
+    lines.push(`• **${KIND_LABELS[kind] || kind}** · ${time} i <#${channelId}>`);
   }
   return lines.join("\n").slice(0, 2000);
 }
