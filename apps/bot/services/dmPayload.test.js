@@ -25,7 +25,9 @@ for (const [step, campaign, path] of [
       assert.equal(payload.components.length, 1);
       const button = payload.components[0].toJSON().components[0];
       assert.equal(button.style, ButtonStyle.Link);
+      if (campaign === "join") assert.equal(button.label, "Bliv ⭐ Klub Medlem");
       if (campaign === "connect_intervals") {
+        assert.match(payload.content, /Som ⭐ Klub Medlem kan du bruge DZR Coach/);
         assert.match(payload.content, /\/coach[\s\S]*intervals\.icu/);
         assert.equal(button.label, "📊 Forbind Intervals.icu");
       }

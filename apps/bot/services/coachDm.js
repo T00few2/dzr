@@ -18,9 +18,9 @@ const {
 const { getCoachClient, isCoachBotConfigured } = require("./coachBot");
 
 const NOT_CLUB_MEMBER_TEXT =
-  "❌ DZR Coach er kun for **betalende klubmedlemmer** (indeværende år).\n\n" +
+  "❌ For at bruge DZR Coach skal du være **⭐ Klub Medlem** i år.\n\n" +
   "Verified Member / community er ikke nok — du skal have aktivt klubmedlemskab.\n" +
-  "Bliv klubmedlem: " + noEmbedUrl("https://www.dzrracingseries.com/join");
+  "Bliv ⭐ Klub Medlem: " + noEmbedUrl("https://www.dzrracingseries.com/join");
 
 const DM_CLOSED_TEXT =
   "❌ Jeg kunne ikke sende dig en DM fra **DZR Coach**. Tillad beskeder fra servermedlemmer (Discord → Privatliv / Privacy) og prøv `/coach` igen.";
