@@ -73,6 +73,7 @@ const {
   showQuizLeaderboard,
 } = require("../services/quizService");
 const { handlePollWatch, handlePollUnwatch } = require("./pollCommands");
+const { handledAcknowledgementFailure } = require("../services/interactionFailure");
 const crypto = require("crypto");
 
 const HANDLER_ID = crypto.randomUUID().slice(0, 8);
@@ -215,6 +216,7 @@ async function handleSelectMenus(interaction) {
 }
 
 async function handleInteractions(interaction) {
+  const receivedAt = Date.now();
   try {
     console.log(`🔍 [${HANDLER_ID}] Handling interaction: ${interaction.type} - ${interaction.isCommand() ? interaction.commandName : 'N/A'} (ID: ${interaction.id})`);
 
@@ -519,12 +521,7 @@ async function handleInteractions(interaction) {
     // Handle slash commands
     if (!interaction.isCommand() || interaction.replied || interaction.deferred) return;
 
-    try {
-      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-    } catch (error) {
-      if (error.code === 40060) return; // Already acknowledged
-      throw error;
-    }
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
     const commandName = interaction.commandName;
 
@@ -600,10 +597,7 @@ async function handleInteractions(interaction) {
     }
 
   } catch (error) {
-    if (error.code === 10062) {
-      console.warn("Discord interaction expired before acknowledgement", interaction.type);
-      return;
-    }
+    if (handledAcknowledgementFailure(error, interaction, receivedAt)) return;
     console.error(`❌ [${HANDLER_ID}] Unexpected Error:`, error);
 
     if (interaction.isAutocomplete()) return;

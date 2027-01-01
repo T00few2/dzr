@@ -78,3 +78,18 @@ test("wait for acknowledgement and never retry a failed confirmation after savin
   assert.equal(button.reply.mock.callCount(), 0);
   assert.equal(errors.mock.callCount(), 1);
 });
+
+test("two sessions see the same click but only the acknowledged session toggles", async t => {
+  const button = setup(t);
+  const errors = t.mock.method(console, "error", () => {});
+  t.mock.method(console, "warn", () => {});
+  const duplicate = { ...button, deferReply: async () => {
+    throw Object.assign(new Error("Already acknowledged"), { code: 40060 });
+  } };
+  await Promise.all([handleInteractions(button), handleInteractions(duplicate)]);
+  assert.deepEqual(db.docs.get(boardKey).signups.team_a, ["3"]);
+  assert.equal(button.message.edit.mock.callCount(), 1);
+  assert.equal(button.editReply.mock.callCount(), 1);
+  assert.equal(button.reply.mock.callCount(), 0);
+  assert.equal(errors.mock.callCount(), 0);
+});
