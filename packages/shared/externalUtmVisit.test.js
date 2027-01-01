@@ -7,20 +7,20 @@ const { dmCta } = require('./dmCta');
 function fixture(url) {
   const events = [];
   const previous = { current: null };
-  const mod = loadCommonJs(compile('lib/useCtaLanding'), {
+  const mod = loadCommonJs(compile('lib/useExternalUtmVisit'), {
     '@vercel/analytics': { track: (...args) => events.push(args) },
     'next/navigation': { usePathname: () => url.pathname },
     react: { useRef: () => previous, useEffect: effect => effect() },
   }, { window: { location: url } });
-  mod.useCtaLanding();
-  mod.useCtaLanding();
+  mod.useExternalUtmVisit();
+  mod.useExternalUtmVisit();
   return events;
 }
 
-test('real renewal links emit one landing per mount, with the season and no identity', () => {
+test('real renewal links emit one visit per mount, with the season and no identity', () => {
   const site = 'https://example.test';
   const link = dmCta(site + '/members-zone/my-pages/membership', 'renew_membership', site, 2, 2027);
-  assert.deepEqual(fixture(new URL(link.url)), [['cta_landing', {
+  assert.deepEqual(fixture(new URL(link.url)), [['ext_utm_visit', {
     source: 'dzrbot', medium: 'discord_dm', campaign: 'renewal', content: 'reminder_1', year: '2027',
   }]]);
 });

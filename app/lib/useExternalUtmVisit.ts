@@ -12,7 +12,7 @@ const destinations = new Map([
 ])
 
 // Only send known campaign values. Never forward the URL or arbitrary query data.
-function landingProperties(path: string, search: URLSearchParams): Record<string, string> | undefined {
+function visitProperties(path: string, search: URLSearchParams): Record<string, string> | undefined {
   const campaign = destinations.get(path)
   if (!campaign || search.get('utm_campaign') !== campaign) return
   const source = search.get('utm_source')
@@ -34,17 +34,17 @@ function landingProperties(path: string, search: URLSearchParams): Record<string
 }
 
 // An arrival on a tagged page, including a fresh load. No cross-page visitor state.
-export function useCtaLanding() {
+export function useExternalUtmVisit() {
   const path = usePathname()
   const previous = useRef<string | null>(null)
   useEffect(() => {
     if (!path || previous.current === path) return
     previous.current = path
     if (window.location.hash) return
-    const properties = landingProperties(path, new URLSearchParams(window.location.search))
+    const properties = visitProperties(path, new URLSearchParams(window.location.search))
     if (!properties) return
     try {
-      track('cta_landing', properties)
+      track('ext_utm_visit', properties)
     } catch {
       // Analytics must never interrupt a member’s visit.
     }
