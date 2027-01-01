@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { zwiftIdIssue } from './zwiftId.ts'
 import { fetchRiderDemographics } from '../utils/fetchZPdata.ts'
-import { memberAge, yearlyTotals, buildDifReport, getDifEligibility, payingMembersById, mergeMemberDemographics, paymentDate, possibleBirthYears } from './difReport.ts'
+import { findItRoleId, peakRoleCount, memberAge, yearlyTotals, buildDifReport, getDifEligibility, payingMembersById, mergeMemberDemographics, paymentDate, possibleBirthYears } from './difReport.ts'
 
 const payment = (id: string, paidAt: string, overrides: Record<string, unknown> = {}) => ({
   id,
@@ -343,4 +343,20 @@ test('totals retain legacy date selection and sum DKK in øre', () => {
   assert.deepEqual(totals.map(row => row.year), [2026, 2025])
   assert.equal(totals[0].totalAmountDkk, 200.01)
   assert.equal(totals[0].avgPaymentDkk, 100.005)
+})
+
+test('volunteer estimate uses the highest recorded role count and distinguishes zero from missing data', () => {
+  assert.equal(peakRoleCount([3, 8, undefined, 8, 4]), 8)
+  assert.equal(peakRoleCount([undefined, 0]), 0)
+  assert.equal(peakRoleCount([null, '9', -1, 2.5, Infinity]), null)
+  assert.equal(peakRoleCount([]), null)
+})
+
+test('DIF uses only an unambiguous IT role', () => {
+  const it = { name: ' IT ', id: '123' }
+  const other = { name: 'IT support', id: '456' }
+  assert.equal(findItRoleId([other, it]), '123')
+  assert.equal(findItRoleId([other]), null)
+  assert.equal(findItRoleId([it, { name: 'it', id: '789' }]), null)
+  assert.equal(findItRoleId([]), null)
 })
