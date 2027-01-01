@@ -18,81 +18,49 @@ const descriptions = {
   website: "Hjemmesiden er live i produktion.",
 };
 
-async function sendSummary({ client, db, guildId, channelId }, releases, isStopped) {
-  if (!releases.length) return;
-  const channel = await client.channels.fetch(channelId);
-  if (!channel?.isSendable() || channel.guildId !== guildId) throw new Error("Invalid release notification channel");
+function startReleaseChecks({ client, db, guildId, channelId, getBotVersion, apiUrl, websiteUrl, fetchImpl = fetch }) {
+  const pending = new Map([["bot", getBotVersion]]);
+  if (apiUrl) pending.set("api", () => readVersion(apiUrl, "api", fetchImpl));
+  if (websiteUrl) pending.set("website", () => readVersion(websiteUrl, "website", fetchImpl));
 
-  // Another instance may have announced some of these versions during the wait.
-  const receipts = await Promise.all(releases.map(({ receipt }) => receipt.get()));
-  const pending = releases.filter((_, index) => !receipts[index].data()?.messageId);
-  if (!pending.length || isStopped()) return;
-
-  const key = pending.map(({ key }) => key).join("|");
-  const message = await channel.send({
-    content: pending.map(({ service, version }) =>
-      `✅ ${descriptions[service]}\nVersion \`${version}\``).join("\n"),
-    allowedMentions: { parse: [] },
-    nonce: createHash("sha256").update(key).digest("hex").slice(0, 24),
-    enforceNonce: true,
-  });
-  const batch = db.batch();
-  for (const { receipt } of pending) batch.set(receipt, { messageId: message.id });
-  await batch.commit();
-}
-
-function startReleaseChecks(options) {
-  const { db, channelId, getBotVersion, apiUrl, websiteUrl, fetchImpl = fetch } = options;
-  const sources = { bot: getBotVersion };
-  if (apiUrl) sources.api = () => readVersion(apiUrl, "api", fetchImpl);
-  if (websiteUrl) sources.website = () => readVersion(websiteUrl, "website", fetchImpl);
-
-  const services = Object.keys(sources);
-  const confirmed = new Map();
   const checking = new Set();
-  let expired = false;
-  let stopped = false;
-  let sending = false;
-  const deadline = setTimeout(() => {
-    expired = true;
-    clearInterval(timer);
-    void publish();
-  }, 15 * 60_000);
+
+  const deadline = setTimeout(stop, 15 * 60_000);
 
   function stop() {
-    stopped = true;
+    pending.clear();
     clearTimeout(deadline);
     clearInterval(timer);
   }
 
-  async function publish() {
-    if (sending || stopped) return;
-    sending = true;
-    try {
-      const releases = services.map((service) => confirmed.get(service)).filter(Boolean);
-      await sendSummary(options, releases, () => stopped);
-      stop();
-    } catch (error) {
-      console.error("Could not announce production releases:", error.message);
-    } finally {
-      sending = false;
-    }
-  }
-
-  async function check(service) {
-    if (checking.has(service) || confirmed.has(service)) return;
+  async function check(getVersion, service) {
+    if (checking.has(service)) return;
     checking.add(service);
     try {
-      const version = await sources[service]();
-      if (!version || stopped || expired) return;
+      const version = await getVersion();
+      if (!version || !pending.has(service)) return;
+
+      const channel = await client.channels.fetch(channelId);
+      if (!channel?.isSendable() || channel.guildId !== guildId) throw new Error("Invalid release notification channel");
+
       const key = `${channelId}_${service}_${version}`;
       const receipt = db.collection("production_release_notices").doc(key);
       const announced = (await receipt.get()).data()?.messageId;
-      if (stopped || expired) return;
-      // Only the bot knows its target version. Public endpoints may still serve an old release.
-      if (!announced) confirmed.set(service, { service, version, key, receipt });
-      else if (service === "bot") confirmed.set(service, null);
-      if (confirmed.size === services.length) void publish();
+      if (!pending.has(service)) return;
+
+      // Public endpoints may still serve an old release. The bot knows its target version.
+      if (announced && service !== "bot") return;
+      if (!announced) {
+        const message = await channel.send({
+          content: `✅ ${descriptions[service]}\nVersion \`${version}\``,
+          allowedMentions: { parse: [] },
+          nonce: createHash("sha256").update(key).digest("hex").slice(0, 24),
+          enforceNonce: true,
+        });
+        await receipt.set({ messageId: message.id });
+      }
+      pending.delete(service);
+      if (!pending.size) stop();
     } catch (error) {
       console.error(`Could not check ${service} release:`, error.message);
     } finally {
@@ -100,13 +68,8 @@ function startReleaseChecks(options) {
     }
   }
 
-  function poll() {
-    if (confirmed.size === services.length) void publish();
-    else services.forEach(check);
-  }
-
-  const timer = setInterval(poll, 60_000);
-  poll();
+  const timer = setInterval(() => pending.forEach(check), 60_000);
+  pending.forEach(check);
   return stop;
 }
 
