@@ -899,6 +899,7 @@ const commands = [
       .setMinValue(1).setMaxValue(53))
     .addIntegerOption(option => option.setName("antal").setDescription("Giv besked ved så mange stemmer på en mulighed (standard er 5)")
       .setMinValue(1))
+    .addStringOption(option => option.setName("dage").setDescription("Ugedage, fx man-fre eller man,ons-fre (standard er man-søn)"))
     .addStringOption(option => option.setName("tid1").setDescription("Første tidsslot hver dag, fx 19:00-20:00 (udelad for hele dage)")
       .setMaxLength(20))
     .addStringOption(option => option.setName("tid2").setDescription("Andet tidsslot hver dag, fx 20:00-20:30")

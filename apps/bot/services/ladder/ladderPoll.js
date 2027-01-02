@@ -7,6 +7,26 @@ const pollWatcher = require("../pollWatcher");
 const CANNOT_RIDE = "Kan ikke";
 const SKIPS_WEEK = "Springer over";
 const DAYS = ["Mandag", "Tirsdag", "Onsdag", "Torsdag", "Fredag", "Lørdag", "Søndag"];
+const SHORT_DAYS = DAYS.map(day => day.slice(0, 3).toLowerCase());
+
+function parseDays(input) {
+  if (!input?.trim()) return SHORT_DAYS;
+  const selected = new Set();
+  for (const part of input.toLowerCase().split(",")) {
+    const range = part.split("-").map(day => SHORT_DAYS.indexOf(day.trim()));
+    const [first, last = first] = range;
+    if (range.length > 2 || first < 0 || last < first) return null;
+    for (let i = first; i <= last; i++) selected.add(SHORT_DAYS[i]);
+  }
+  return SHORT_DAYS.filter(day => selected.has(day));
+}
+
+// Both halves carry the full selection so a partial send can be recovered from Discord.
+function pollDays(poll) {
+  const match = / \[([^\]]+)\]/.exec(poll.question.text);
+  return match ? parseDays(match[1]) : SHORT_DAYS;
+}
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WEEK_MS = 7 * DAY_MS;
 
@@ -61,16 +81,18 @@ function buildPoll(question, times) {
   return { question, answers: [...times, CANNOT_RIDE] };
 }
 
-function buildPolls({ year, week }, number, slots) {
+function buildPolls({ year, week }, number, slots, selected) {
   // January 4 always belongs to ISO week 1.
   const january4 = new Date(Date.UTC(year, 0, 4));
   const monday = january4 - ((january4.getUTCDay() || 7) - 1) * DAY_MS + (week - 1) * WEEK_MS;
   const days = DAYS.map((name, index) => {
+    if (!selected.includes(SHORT_DAYS[index])) return [];
     const date = new Date(monday + index * DAY_MS);
     const day = `${date.getUTCDate()}/${date.getUTCMonth() + 1} ${name}`;
     return slots.length ? slots.map(slot => `${day} ${slot}`) : [day];
   });
-  const question = slots.length ? slotQuestion(number) : dayQuestion(number);
+  const suffix = selected.length === 7 ? "" : ` [${selected.join(", ")}]`;
+  const question = (slots.length ? slotQuestion(number) : dayQuestion(number)) + suffix;
   const times = days.flat();
   if (times.length <= 10) return [buildPoll(question, times)];
   return [
@@ -112,7 +134,7 @@ async function findPolls(thread, botId, number, after) {
 
 // A slot poll with unreadable answers must never be retried as a whole-day poll.
 function pollSlots(poll, number) {
-  if (poll.question.text === dayQuestion(number)) return [];
+  if (poll.question.text.startsWith(dayQuestion(number))) return [];
   const slots = new Set();
   for (const { text } of poll.answers.values()) {
     if (text === CANNOT_RIDE || text === SKIPS_WEEK) continue;
@@ -120,8 +142,8 @@ function pollSlots(poll, number) {
     if (!slot) throw new Error("Unreadable Ladder poll answer");
     slots.add(slot);
   }
-  const expected = poll.question.text === slotQuestion(number) ? 1 : 2;
-  if (slots.size !== expected) throw new Error("Unexpected Ladder slot count");
+  const split = /\((hverdage|weekend)\)$/.test(poll.question.text);
+  if (!slots.size || slots.size > 2 || (split && slots.size !== 2)) throw new Error("Unexpected Ladder slot count");
   return [...slots];
 }
 
@@ -152,9 +174,9 @@ async function sendOrRecoverPoll(thread, { botId, roleId, number, after, index, 
   const polls = await findPolls(thread, botId, number, after);
   const message = polls.find(matches);
   if (message) return { message, polls };
-  // A repeated nonce can return a poll with the original times.
+  // A repeated nonce can return a poll with the original days and times.
   const other = sent?.poll ?? polls[0]?.poll;
-  if (other && index === 0) return { conflict: pollSlots(other, number) };
+  if (other && index === 0) return { conflict: { slots: pollSlots(other, number), days: pollDays(other) } };
   return { missing: true };
 }
 
@@ -204,7 +226,9 @@ async function createLadderPoll(client, teamName, options = {}) {
 }
 
 // A scheduled caller can omit member. The slash command checks the caller's role separately.
-async function postLadderPoll(client, teamName, { member, week, slots: slotInputs = [], replace = false, now = new Date() }) {
+async function postLadderPoll(client, teamName, { member, week, days: dayInput, slots: slotInputs = [], replace = false, now = new Date() }) {
+  const days = parseDays(dayInput);
+  if (!days) return { error: "Skriv ugedage som fx man-fre eller man,ons-fre. Brug man, tir, ons, tor, fre, lør og søn." };
   const slots = slotInputs.map(parseSlot);
   if (slots.includes(null)) return { error: "Skriv tidsslots som fx 19:00-20:00. Sluttiden skal være senere end starttiden." };
   if (new Set(slots).size !== slots.length) return { error: "De to tidsslots skal være forskellige." };
@@ -258,7 +282,7 @@ async function postLadderPoll(client, teamName, { member, week, slots: slotInput
       const slots = saved.slots ?? [];
       // Older split polls used "Springer over" in the weekend poll.
       const exclusions = saved.exclusions ?? (slots.length === 2 ? [null, SKIPS_WEEK] : [CANNOT_RIDE]);
-      return { duplicate: true, postponed, url: saved.url, urls: posted, slots, exclusions, ref, replaced };
+      return { duplicate: true, postponed, daysChanged: Boolean(dayInput) && days.join() !== (saved.days ?? SHORT_DAYS).join(), url: saved.url, urls: posted, slots, exclusions, ref, replaced };
     }
     const createdAt = saved?.createdAt?.toMillis?.() ?? Number(saved?.createdAt ?? now);
     if (saved?.status === "creating" && (saved.leaseUntil ?? createdAt + LEASE_MS) > now.getTime()) {
@@ -269,13 +293,14 @@ async function postLadderPoll(client, teamName, { member, week, slots: slotInput
     const leaseUntil = now.getTime() + LEASE_MS;
     // A retry must complete the first attempt's polls, not mix two sets of times in one thread.
     // Only a finished poll can be replaced, so repeating a failed replacement continues it.
+    const claimedDays = posted.length || !saved?.slots ? days : saved.days ?? SHORT_DAYS;
     const claimed = posted.length ? slots : saved?.slots ?? slots;
     const after = posted.length ? newestMessageId(posted) : saved?.after ?? null;
     replaced = [...replaced, ...posted];
     tx.set(ref, {
-      status: "creating", channelId: channel.id, threadId, createdAt: new Date(createdAt), leaseUntil, slots: claimed, after, replaced,
+      status: "creating", channelId: channel.id, threadId, createdAt: new Date(createdAt), leaseUntil, slots: claimed, days: claimedDays, after, replaced,
     });
-    return { threadId, createdAt, recover: Boolean(saved), slots: claimed, after, replaced };
+    return { threadId, createdAt, recover: Boolean(saved), slots: claimed, days: claimedDays, after, replaced };
   });
   if (claim.duplicate || claim.error) return claim;
 
@@ -285,6 +310,7 @@ async function postLadderPoll(client, teamName, { member, week, slots: slotInput
   const name = `🪜Uge ${number}`;
   const urls = [];
   const exclusions = [];
+  let daysInUse = claim.days;
   let slotsInUse = claim.slots;
   let thread;
   let sentAny = false;
@@ -311,8 +337,11 @@ async function postLadderPoll(client, teamName, { member, week, slots: slotInput
     const botId = channel.guild.members.me.id;
     let existing = recovered ? await findPolls(thread, botId, number, claim.after) : [];
     // A poll members can already vote in decides the times, whatever was saved or asked for.
-    if (existing.length) slotsInUse = pollSlots(existing[0].poll, number);
-    for (const [index, { question, answers, content }] of buildPolls(target, number, slotsInUse).entries()) {
+    if (existing.length) {
+      daysInUse = pollDays(existing[0].poll);
+      slotsInUse = pollSlots(existing[0].poll, number);
+    }
+    for (const [index, { question, answers, content }] of buildPolls(target, number, slotsInUse, daysInUse).entries()) {
       const matches = m => m.poll?.question.text === question && pollSlots(m.poll, number).join() === slotsInUse.join();
       let message = existing.find(matches);
       if (!message) {
@@ -320,14 +349,19 @@ async function postLadderPoll(client, teamName, { member, week, slots: slotInput
         const delivery = await sendOrRecoverPoll(thread, { botId, roleId: team.roleId, number, after: claim.after, index, question, answers, content, matches });
         if (delivery.missing) {
           if (expired()) return timedOut;
-          // New times are allowed only when no part of the poll was posted.
-          await ref.update({ status: "retry", leaseUntil: 0, slots: urls.length ? slotsInUse : null });
+          // New days and times are allowed only when no part of the poll was posted.
+          await ref.update({
+            status: "retry", leaseUntil: 0,
+            slots: urls.length ? slotsInUse : null,
+            days: urls.length ? daysInUse : null,
+          });
           return { error: urls.length
             ? `Kun en del af afstemningen blev sendt i <#${thread.id}>. Prøv /ladder_poll igen for at sende resten.`
             : `Afstemningen blev ikke sendt i <#${thread.id}>. Prøv /ladder_poll igen.` };
         }
         if (delivery.conflict) {
-          slotsInUse = delivery.conflict;
+          slotsInUse = delivery.conflict.slots;
+          daysInUse = delivery.conflict.days;
           throw new Error("Discord returned another poll");
         }
         message = delivery.message;
@@ -342,14 +376,14 @@ async function postLadderPoll(client, teamName, { member, week, slots: slotInput
     console.error("[ladder_poll] Delivery:", error);
     if (expired()) return timedOut;
     // Delivery is uncertain. Keep the times until the thread can be checked again.
-    await ref.update({ status: "creating", leaseUntil: 0, threadId: thread?.id ?? claim.threadId, slots: slotsInUse });
+    await ref.update({ status: "creating", leaseUntil: 0, threadId: thread?.id ?? claim.threadId, slots: slotsInUse, days: daysInUse });
     return { error: "Kunne ikke bekræfte afstemningen. Prøv /ladder_poll igen senere." };
   }
 
-  const result = { url: urls[0], urls, exclusions, slots: slotsInUse, duplicate: !sentAny, ref, replaced: claim.replaced };
+  const result = { url: urls[0], urls, exclusions, slots: slotsInUse, daysChanged: Boolean(dayInput) && days.join() !== daysInUse.join(), duplicate: !sentAny, ref, replaced: claim.replaced };
   if (expired()) return result;
   try {
-    await ref.update({ status: "posted", url: urls[0], urls, exclusions, slots: slotsInUse });
+    await ref.update({ status: "posted", url: urls[0], urls, exclusions, slots: slotsInUse, days: daysInUse });
   } catch (error) {
     console.error("[ladder_poll] Could not save poll link:", error);
     await ref.update({ leaseUntil: 0 }).catch(() => {}); // Otherwise the lease expires naturally.
