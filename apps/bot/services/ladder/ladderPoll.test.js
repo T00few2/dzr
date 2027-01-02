@@ -58,7 +58,7 @@ test("only DZR captains and admins can autocomplete teams with a channel or use 
   const { interaction, channel, reply } = setup(t);
   const command = require("../../commands/slashCommands").find(cmd => cmd.name === "ladder_poll");
   const [team, week, count, ...slots] = command.options;
-  assert.deepEqual(slots.map(o => [o.name, Boolean(o.required)]), [["tid1", false], ["tid2", false], ["erstat", false]]);
+  assert.deepEqual(slots.map(o => [o.name, Boolean(o.required)]), [["dage", false], ["tid1", false], ["tid2", false], ["erstat", false]]);
   assert.ok(team.required && team.autocomplete);
   assert.deepEqual([week.name, week.min_value, week.max_value, count.name, count.min_value], ["uge", 1, 53, "antal", 1]);
   t.mock.method(ladderTeams, "list", async () => [{ name: "DZR", channelId: "10" }, { name: "DZR 2" }]);
@@ -282,6 +282,33 @@ test("a deleted retry thread is replaced, but a permission error never creates a
   assert.equal(watch.mock.callCount(), 1);
 });
 
+test("selected weekdays retain their dates and appear once in calendar order", async t => {
+  const { interaction: { client }, thread, bot } = setup(t);
+  const messages = storePolls(thread, bot);
+  await createLadderPoll(client, "DZR", { days: "ONS-fre, man,ons", now: new Date("2026-12-29T12:00:00Z") });
+  assert.deepEqual(messages[0].poll.answers.map(a => a.text), [
+    "4/1 Mandag", "6/1 Onsdag", "7/1 Torsdag", "8/1 Fredag", "Kan ikke",
+  ]);
+});
+
+test("two slots on man-fre fit in one poll", async t => {
+  const { interaction, thread, bot } = setup(t, { dage: "man-fre", tid1: "18-19", tid2: "19-20" });
+  const messages = storePolls(thread, bot);
+  await handleLadderPoll(interaction);
+  assert.equal(messages.length, 1);
+  assert.equal(messages[0].poll.answers.length, 10);
+  assert.match(messages[0].poll.answers.at(-1).text, /Fredag 19:00-20:00/);
+});
+
+test("invalid weekday selections never create a thread", async t => {
+  for (const dage of ["man,xyz", "fre-man", "man,", "tir--tor"]) {
+    const { interaction, reply, channel } = setup(t, { dage });
+    await handleLadderPoll(interaction);
+    assert.match(reply(), /man-fre eller man,ons-fre/);
+    assert.equal(channel.threads.create.mock.callCount(), 0);
+  }
+});
+
 test("time slots accept common spellings and reject invalid ranges", () => {
   for (const [input, expected] of [
     ["19:00-20:00", "19:00-20:00"], [" 19 – 20.30 ", "19:00-20:30"], ["9-10", "09:00-10:00"],
@@ -389,12 +416,13 @@ test("a retry after the second poll failed sends only that one, with the first t
   const messages = storePolls(thread, bot);
   const now = new Date();
   thread.send.mock.mockImplementationOnce(async () => { throw Object.assign(new Error(), { status: 429 }); }, 1);
-  const failed = await createLadderPoll(client, "DZR", { now, slots: ["19-20", "20-21"] });
+  const failed = await createLadderPoll(client, "DZR", { now, days: "man-lør", slots: ["19-20", "20-21"] });
   assert.match(failed.error, /Kun en del/);
   const result = await createLadderPoll(client, "DZR", { now, slots: ["17-18", "18-19"] });
   assert.deepEqual(result.urls, messages.map(m => m.url));
   assert.equal(messages.length, 2);
-  assert.match(messages[1].poll.answers[0].text, /19:00-20:00$/);
+  assert.equal(messages[1].poll.answers.length, 3);
+  assert.match(messages[1].poll.answers[0].text, /Lørdag 19:00-20:00$/);
   assert.equal([...docs.values()][0].status, "posted");
 });
 
