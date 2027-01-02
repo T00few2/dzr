@@ -174,9 +174,9 @@ async function sendOrRecoverPoll(thread, { botId, roleId, number, after, index, 
   const polls = await findPolls(thread, botId, number, after);
   const message = polls.find(matches);
   if (message) return { message, polls };
-  // A repeated nonce can return a poll with the original times.
+  // A repeated nonce can return a poll with the original days and times.
   const other = sent?.poll ?? polls[0]?.poll;
-  if (other && index === 0) return { conflict: pollSlots(other, number) };
+  if (other && index === 0) return { conflict: { slots: pollSlots(other, number), days: pollDays(other) } };
   return { missing: true };
 }
 
@@ -349,14 +349,19 @@ async function postLadderPoll(client, teamName, { member, week, days: dayInput, 
         const delivery = await sendOrRecoverPoll(thread, { botId, roleId: team.roleId, number, after: claim.after, index, question, answers, content, matches });
         if (delivery.missing) {
           if (expired()) return timedOut;
-          // New times are allowed only when no part of the poll was posted.
-          await ref.update({ status: "retry", leaseUntil: 0, slots: urls.length ? slotsInUse : null });
+          // New days and times are allowed only when no part of the poll was posted.
+          await ref.update({
+            status: "retry", leaseUntil: 0,
+            slots: urls.length ? slotsInUse : null,
+            days: urls.length ? daysInUse : null,
+          });
           return { error: urls.length
             ? `Kun en del af afstemningen blev sendt i <#${thread.id}>. Prøv /ladder_poll igen for at sende resten.`
             : `Afstemningen blev ikke sendt i <#${thread.id}>. Prøv /ladder_poll igen.` };
         }
         if (delivery.conflict) {
-          slotsInUse = delivery.conflict;
+          slotsInUse = delivery.conflict.slots;
+          daysInUse = delivery.conflict.days;
           throw new Error("Discord returned another poll");
         }
         message = delivery.message;

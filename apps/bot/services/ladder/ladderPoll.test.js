@@ -418,6 +418,7 @@ test("a retry after the second poll failed sends only that one, with the first t
   thread.send.mock.mockImplementationOnce(async () => { throw Object.assign(new Error(), { status: 429 }); }, 1);
   const failed = await createLadderPoll(client, "DZR", { now, days: "man-lør", slots: ["19-20", "20-21"] });
   assert.match(failed.error, /Kun en del/);
+  assert.deepEqual([...docs.values()][0].days, ["man", "tir", "ons", "tor", "fre", "lør"]);
   const result = await createLadderPoll(client, "DZR", { now, slots: ["17-18", "18-19"] });
   assert.deepEqual(result.urls, messages.map(m => m.url));
   assert.equal(messages.length, 2);
@@ -495,7 +496,7 @@ for (const retry of [["17-18"], []]) {
   });
 }
 
-test("a nonce replay of a poll with other times is not reported as the new one", async t => {
+test("a nonce replay of a poll with other days and times is not reported as the new one", async t => {
   const { interaction: { client }, thread, bot, docs } = setup(t);
   t.mock.method(console, "error", () => {});
   const messages = storePolls(thread, bot);
@@ -505,13 +506,17 @@ test("a nonce replay of a poll with other times is not reported as the new one",
     first = { author: bot, poll, url };
     throw new Error("timeout");
   });
-  await createLadderPoll(client, "DZR", { now, slots: ["19-20"] });
+  await createLadderPoll(client, "DZR", { now, days: "man,ons-fre", slots: ["19-20"] });
   thread.send.mock.mockImplementationOnce(async () => first);
-  assert.match((await createLadderPoll(client, "DZR", { now, slots: ["17-18"] })).error, /Kunne ikke bekræfte/);
+  assert.match((await createLadderPoll(client, "DZR", { now, days: "lør-søn", slots: ["17-18"] })).error, /Kunne ikke bekræfte/);
   assert.deepEqual([...docs.values()][0].slots, ["19:00-20:00"]);
+  const originalDays = ["man", "ons", "tor", "fre"];
+  assert.deepEqual([...docs.values()][0].days, originalDays);
   messages.push(first);
-  const result = await createLadderPoll(client, "DZR", { now, slots: ["17-18"] });
+  const result = await createLadderPoll(client, "DZR", { now, days: "tir", slots: ["17-18"] });
   assert.deepEqual([result.url, result.slots], [url, ["19:00-20:00"]]);
+  assert.deepEqual([...docs.values()][0].days, originalDays);
+  assert.equal(result.daysChanged, true);
   assert.equal(thread.send.mock.callCount(), 2);
 });
 
