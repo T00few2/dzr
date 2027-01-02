@@ -4,10 +4,9 @@ import React from 'react'
 import { Box, Button, Container, Flex, Icon, Text } from '@chakra-ui/react'
 import { GiPresent } from 'react-icons/gi'
 
-// Shown in the Christmas season only. Decided in the browser, so a cached front page does not keep it.
+// Shown 1-26 December only. Decided in the browser, so a cached front page does not keep it.
 function isGiftSeason(now: Date): boolean {
-  const month = now.getMonth()
-  return month === 11 || (month === 0 && now.getDate() <= 6)
+  return now.getMonth() === 11 && now.getDate() <= 26
 }
 
 /** Front-page invitation to give a membership as a Christmas present. */
